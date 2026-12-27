@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F7F5EE" id="theme-color" />
+    <meta name="description" content="JustNotes — простые текстовые заметки в стиле Apple Notes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="JustNotes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" type="image/png" href="./favicon-32.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <title>JustNotes</title>
+    <script>
+      // Применяем тему до первой отрисовки, чтобы не было вспышки
+      (function () {
+        try {
+          var m = localStorage.getItem('justnotes:theme') || 'system'
+          var dark = m === 'dark' || (m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+          document.documentElement.classList.toggle('dark', dark)
+          document.getElementById('theme-color').setAttribute('content', dark ? '#000000' : '#F7F5EE')
+        } catch (e) {}
+      })()
+    </script>
+    <script type="module" crossorigin src="./assets/index-CiF_4Qqw.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-PowbkvC4.css">
+  <link rel="manifest" href="./manifest.webmanifest"></head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,0 +1,136 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 247 245 238; /* #F7F5EE */
+  --card: 255 255 255; /* #FFFFFF */
+  --sep: 234 230 218; /* #EAE6DA */
+  --ink: 28 28 30; /* #1C1C1E */
+  --ink2: 142 142 147;
+  --fill: 236 232 220;
+  --accent: 245 158 11; /* #F59E0B */
+  --coral: 249 115 22; /* #F97316 */
+  --on-accent: 255 255 255;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: 0 0 0; /* #000000 */
+  --card: 28 28 30; /* #1C1C1E */
+  --sep: 56 56 58;
+  --ink: 245 245 247;
+  --ink2: 152 152 159;
+  --fill: 44 44 46;
+  --accent: 251 191 36; /* #FBBF24 */
+  --coral: 251 113 133; /* #FB7185 */
+  --on-accent: 28 28 30;
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+textarea,
+input {
+  font: inherit;
+}
+
+::selection {
+  background: rgb(var(--accent) / 0.3);
+}
+
+input,
+textarea {
+  caret-color: rgb(var(--accent));
+}
+
+/* Скрытые полосы прокрутки в стиле мобильных приложений */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .pl-safe {
+    padding-left: env(safe-area-inset-left);
+  }
+  .pr-safe {
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.fade-in {
+  animation: fade-in 200ms ease-out both;
+}
+.sheet-in {
+  animation: sheet-in 340ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+.pop-in {
+  animation: pop-in 200ms cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+/* Кнопки «…» в строках нужны только там, где нет долгого нажатия (мышь) */
+@media (hover: none) {
+  .touch-hide {
+    display: none;
+  }
+}
+
+/* Сгруппированные списки как в iOS: у последней строки нет разделителя */
+.grouped > *:last-child .row-body {
+  border-bottom-width: 0;
+}

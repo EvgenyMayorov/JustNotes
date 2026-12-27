@@ -1,0 +1,14 @@
+# Секреты и ключи — не коммитим
+.env
+.env.*
+!.env.example
+
+# Зависимости и служебные файлы
+node_modules
+*.log
+*.local
+dev-dist
+.DS_Store
+.idea
+
+# docs/ (результат сборки для GitHub Pages) коммитится намеренно
