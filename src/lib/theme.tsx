@@ -1,12 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 
-export type ThemeMode = 'system' | 'light' | 'dark'
+export type ThemeMode = 'light'
 
 const KEY = 'justnotes:theme'
 
 interface ThemeValue {
   mode: ThemeMode
-  resolved: 'light' | 'dark'
+  resolved: 'light'
   setMode: (m: ThemeMode) => void
   toggle: () => void
 }
@@ -16,47 +16,34 @@ const ThemeContext = createContext<ThemeValue | null>(null)
 function readMode(): ThemeMode {
   try {
     const v = localStorage.getItem(KEY)
-    if (v === 'light' || v === 'dark' || v === 'system') return v
+    if (v === 'light') return v
   } catch {
     /* localStorage недоступен */
   }
-  return 'system'
+  return 'light'
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(readMode)
-  const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)')
-    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
+    document.documentElement.classList.remove('dark')
+    document.getElementById('theme-color')?.setAttribute('content', '#F7F5EE')
   }, [])
 
-  const resolved: 'light' | 'dark' = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode
+  const setMode = (m: ThemeMode) => {
+    setModeState(m)
+    try { localStorage.setItem(KEY, m) } catch { /* ignore */ }
+  }
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', resolved === 'dark')
-    document.getElementById('theme-color')?.setAttribute('content', resolved === 'dark' ? '#000000' : '#F7F5EE')
-  }, [resolved])
+  const toggle = () => setModeState('light')
 
-  const value = useMemo<ThemeValue>(() => {
-    const setMode = (m: ThemeMode) => {
-      setModeState(m)
-      try {
-        localStorage.setItem(KEY, m)
-      } catch {
-        /* ignore */
-      }
-    }
-    return {
-      mode,
-      resolved,
-      setMode,
-      toggle: () => setMode(resolved === 'dark' ? 'light' : 'dark'),
-    }
-  }, [mode, resolved])
+  const value = useMemo<ThemeValue>(() => ({
+    mode,
+    resolved: 'light',
+    setMode,
+    toggle,
+  }), [mode])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }

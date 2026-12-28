@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Folder as FolderIcon, Menu, Settings as SettingsIcon, SquarePen, Trash2 } from 'lucide-react'
+import { Folder as FolderIcon, Menu, SquarePen } from 'lucide-react'
 import { getRemoteVersion, isNewer, isStandalone } from './lib/versionCheck'
 import { APP_VERSION } from './lib/version'
 import { Toolbar } from './components/Toolbar'
@@ -16,6 +16,31 @@ import { NoteScreen } from './screens/NoteScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { BackButton, BottomBar, NavButton, Screen } from './components/Nav'
 import type { FolderRef } from './lib/types'
+
+// Ограничения и значения по умолчанию для раздвигаемых колонок (десктоп)
+const SIDEBAR_MIN = 180
+const SIDEBAR_MAX = 380
+const SIDEBAR_DEFAULT = 230
+
+const LIST_MIN = 240
+const LIST_MAX = 480
+const LIST_DEFAULT = 300
+
+function clampWidth(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
+}
+
+function readStoredWidth(key: string, min: number, max: number, fallback: number): number {
+  try {
+    const raw = localStorage.getItem(key)
+    if (!raw) return fallback
+    const n = Number(raw)
+    if (!Number.isFinite(n)) return fallback
+    return clampWidth(n, min, max)
+  } catch {
+    return fallback
+  }
+}
 
 export function App() {
   const { recovery } = useAuth()
@@ -42,6 +67,42 @@ function Shell() {
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [newFolderOpen, setNewFolderOpen] = useState(false)
+
+  // Ширины колонок: сайдбар папок и список заметок (десктоп), сохраняются в localStorage
+  const [sidebarWidth, setSidebarWidth] = useState(() => readStoredWidth('justnotes:sidebarWidth', SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT))
+  const [listWidth, setListWidth] = useState(() => readStoredWidth('justnotes:listWidth', LIST_MIN, LIST_MAX, LIST_DEFAULT))
+  const [dragCol, setDragCol] = useState<'sidebar' | 'list' | null>(null)
+
+  // Сохраняем ширины в localStorage при изменении
+  useEffect(() => {
+    try { localStorage.setItem('justnotes:sidebarWidth', String(sidebarWidth)) } catch { /* ignore */ }
+  }, [sidebarWidth])
+  useEffect(() => {
+    try { localStorage.setItem('justnotes:listWidth', String(listWidth)) } catch { /* ignore */ }
+  }, [listWidth])
+
+  const resetSidebarWidth = () => setSidebarWidth(SIDEBAR_DEFAULT)
+  const resetListWidth = () => setListWidth(LIST_DEFAULT)
+
+  const onColMouseDown = (dir: 'sidebar' | 'list') => (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragCol(dir)
+  }
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      if (dragCol === 'sidebar') setSidebarWidth((w) => clampWidth(w + e.movementX, SIDEBAR_MIN, SIDEBAR_MAX))
+      else if (dragCol === 'list') setListWidth((w) => clampWidth(w + e.movementX, LIST_MIN, LIST_MAX))
+    }
+    const onUp = () => setDragCol(null)
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp)
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [dragCol])
 
   // Проверка версии приложения при старте и при возврате вкладки во фокус
   useEffect(() => {
@@ -166,7 +227,6 @@ function Shell() {
       store={store}
       selectedFolder={selectedFolder}
       onOpenFolder={openFolder}
-      onSettings={() => setSettingsOpen(true)}
     />
   )
 
@@ -175,7 +235,6 @@ function Shell() {
       <Toolbar
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((s) => !s)}
-        noteCount={visibleNotes.filter((n) => n.deletedAt === null && (selectedFolder === 'all' || n.folderId === selectedFolder)).length}
         onAllNotes={() => setSelectedFolder('all')}
         onNewFolder={() => setNewFolderOpen(true)}
         onNewNote={newNote}
@@ -205,9 +264,19 @@ function Shell() {
       <div className="flex h-screen w-screen overflow-hidden bg-bg pt-12">
         {/* Колонка 1: сайдбар папок (только десктоп) */}
         {bp === 'desktop' && sidebarOpen && (
-          <aside className="flex w-60 shrink-0 flex-col border-r border-sep bg-[#F5F4F0] dark:bg-[#1C1C1E]">
-            {sidebar}
-          </aside>
+          <>
+            <aside
+              className="flex shrink-0 flex-col border-r border-sep bg-[#F5F4F0] dark:bg-[#1C1C1E]"
+              style={{ width: sidebarWidth }}
+            >
+              {sidebar}
+            </aside>
+            <div
+              className={`col-resize cursor-col-resize ${dragCol === 'sidebar' ? 'dragging' : ''}`}
+              onMouseDown={onColMouseDown('sidebar')}
+              onDoubleClick={resetSidebarWidth}
+            />
+          </>
         )}
 
       {/* Планшет: панель папок выезжает по кнопке */}
@@ -221,7 +290,10 @@ function Shell() {
       )}
 
       {/* Колонка 2: список заметок (~300px) */}
-      <section className="flex w-[300px] shrink-0 flex-col border-r border-sep bg-card dark:bg-[#141416]">
+      <section
+        className="flex shrink-0 flex-col border-r border-sep bg-card dark:bg-[#141416]"
+        style={{ width: listWidth }}
+      >
         <div className="flex h-12 shrink-0 items-center gap-1 border-b border-sep px-3">
           {bp === 'tablet' && (
             <NavButton onClick={() => setDrawerOpen(true)} label="Папки">
@@ -237,6 +309,11 @@ function Shell() {
           <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} />
         </div>
       </section>
+      <div
+        className={`col-resize cursor-col-resize ${dragCol === 'list' ? 'dragging' : ''}`}
+        onMouseDown={onColMouseDown('list')}
+        onDoubleClick={resetListWidth}
+      />
 
       {/* Колонка 3: редактор заметки (flex-1) */}
       <section className="flex min-w-0 flex-1 flex-col">
@@ -253,12 +330,10 @@ function SidebarNav({
   store,
   selectedFolder,
   onOpenFolder,
-  onSettings,
 }: {
   store: NotesStore
   selectedFolder: FolderRef
   onOpenFolder: (f: FolderRef) => void
-  onSettings: () => void
 }) {
   const counts = useMemo(() => {
     let all = 0
@@ -288,21 +363,6 @@ function SidebarNav({
       </div>
 
       <nav className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        <SidebarItem
-          icon={<FolderIcon size={19} />}
-          label="Все заметки"
-          count={counts.all}
-          active={selectedFolder === 'all'}
-          onClick={() => onOpenFolder('all')}
-        />
-        <SidebarItem
-          icon={<Trash2 size={19} />}
-          label="Недавно удалённые"
-          count={counts.trash}
-          active={selectedFolder === 'trash'}
-          onClick={() => onOpenFolder('trash')}
-        />
-
         <div className="flex items-center justify-between px-2 pb-1 pt-4">
           <span className="text-[12px] font-semibold uppercase tracking-wide text-ink2">Папки</span>
         </div>
@@ -321,17 +381,6 @@ function SidebarNav({
         )}
       </nav>
 
-      {/* Настройки профиля — внизу левой панели */}
-      <div className="shrink-0 border-t border-sep p-2">
-        <button
-          type="button"
-          onClick={onSettings}
-          className="flex h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[15px] text-ink transition-colors active:bg-fill"
-        >
-          <SettingsIcon size={19} className="text-ink2" />
-          <span className="flex-1">Настройки</span>
-        </button>
-      </div>
     </div>
   )
 }

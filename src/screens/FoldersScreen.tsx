@@ -1,8 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ChevronRight, Folder as FolderIcon, FolderPlus, Moon, Settings, SquarePen, Sun, Trash2 } from 'lucide-react'
+import { ChevronRight, Folder as FolderIcon, FolderPlus, Settings, SquarePen, Trash2 } from 'lucide-react'
 import { BottomBar, NavButton, Screen } from '../components/Nav'
 import { ActionSheet, TextPromptModal } from '../components/Sheets'
-import { useTheme } from '../lib/theme'
 import { useLongPress } from '../lib/useLongPress'
 import type { NotesStore } from '../lib/store'
 import type { FolderRef } from '../lib/types'
@@ -52,7 +51,6 @@ export function FoldersScreen({
   onNewNote: () => void
   onSettings: () => void
 }) {
-  const { resolved, toggle } = useTheme()
   const [creating, setCreating] = useState(false)
   const [menuFolder, setMenuFolder] = useState<string | null>(null)
 
@@ -83,9 +81,6 @@ export function FoldersScreen({
       left={<img src="./logo.png" alt="JustNotes" className="ml-1.5 h-8 w-8 rounded-lg" />}
       right={
         <>
-          <NavButton onClick={toggle} label="Переключить тему">
-            {resolved === 'dark' ? <Sun size={22} /> : <Moon size={22} />}
-          </NavButton>
           <NavButton onClick={onSettings} label="Настройки">
             <Settings size={22} />
           </NavButton>

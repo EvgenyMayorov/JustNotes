@@ -44,7 +44,7 @@ export function formatListDate(iso: string): string {
 /** Полная дата для верхней части редактора. */
 export function formatFullDate(iso: string): string {
   const d = new Date(iso)
-  return `${longFmt.format(d)} г. в ${timeFmt.format(d)}`
+  return `${longFmt.format(d)} в ${timeFmt.format(d)}`
 }
 
 /** Краткое превью текста заметки: первая непустая строка без маркеров списка. */

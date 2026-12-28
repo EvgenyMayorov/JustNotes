@@ -4,7 +4,6 @@ import { PanelLeft, Files, FolderPlus, SquarePen, Trash2, RefreshCw, Settings, S
 interface ToolbarProps {
   sidebarOpen: boolean
   onToggleSidebar: () => void
-  noteCount: number
   onAllNotes: () => void
   onNewFolder: () => void
   onNewNote: () => void
@@ -19,7 +18,6 @@ interface ToolbarProps {
 export const Toolbar: FC<ToolbarProps> = ({
   sidebarOpen,
   onToggleSidebar,
-  noteCount,
   onAllNotes,
   onNewFolder,
   onNewNote,
@@ -45,15 +43,10 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onAllNotes}
-            className={`relative flex h-9 w-9 items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill ${noteCount > 0 ? 'bg-fill' : ''}`}
+            className={`flex h-9 w-9 items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
             title="Все заметки"
           >
             <Files size={18} className="text-ink" />
-            {noteCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 rounded-full bg-accent text-xs text-on-accent">
-                {noteCount}
-              </span>
-            )}
           </button>
           <button
             type="button"

@@ -26,7 +26,7 @@ export function AuthScreen() {
       } else {
         const r = await signUp(email.trim(), password)
         if (r === 'confirm') {
-          setInfo('Мы отправили письмо для подтверждения. Подтвердите email и войдите.')
+          setInfo('Проверьте почту для подтверждения регистрации')
           setMode('signin')
           setPassword('')
         }

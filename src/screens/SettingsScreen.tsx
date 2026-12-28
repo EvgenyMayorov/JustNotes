@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
-import { useTheme } from '../lib/theme'
 import { APP_VERSION } from '../lib/version'
-import { Loader2, LogOut, Mail, Lock, Moon, Sun, X } from 'lucide-react'
+import { Loader2, LogOut, Mail, Lock, X } from 'lucide-react'
 import type { NotesStore } from '../lib/store'
 
 interface SectionProps {
@@ -23,7 +22,6 @@ function Section({ title, subtitle, children }: SectionProps) {
 
 export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose: () => void }) {
   const { auth, signIn, signUp, resetPassword, changePassword, signOut } = useAuth()
-  const { mode, setMode } = useTheme()
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset'>('signin')
   const [email, setEmail] = useState('')
@@ -52,7 +50,7 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
         setInfo(null)
       } else {
         const r = await signUp(email.trim(), password)
-        if (r === 'confirm') setInfo('Мы отправили письмо для подтверждения. Подтвердите email и войдите.')
+        if (r === 'confirm') setInfo('Проверьте почту для подтверждения регистрации')
         else setInfo(null)
       }
     } catch (err) {
@@ -96,9 +94,7 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
     return 'Синхронизировано'
   }
 
-  const themeCls = (m: string) => `flex h-10 items-center gap-2 rounded-lg px-3 text-[15px] transition-colors active:bg-fill ${mode === m ? 'bg-fill text-accent' : 'text-ink hover:bg-fill'}`
-
-  const inputCls = 'h-11 w-full rounded-lg border border-sep bg-bg px-3 text-[16px] outline-none placeholder:text-ink2/60 focus:border-accent'
+  const inputCls = 'h-11 w-full rounded-lg border border-sep bg-bg pl-12 pr-2 text-[16px] outline-none placeholder:text-ink2/60 focus:border-accent'
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -138,12 +134,14 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
                     {busy && <Loader2 size={18} className="animate-spin" />}
                     {authMode === 'signin' ? 'Войти' : authMode === 'reset' ? 'Отправить письмо' : 'Создать аккаунт'}
                   </button>
-                  <button type="button" onClick={() => setAuthMode('reset')} className="text-[14px] text-accent underline underline-offset-4">
-                    Забыли пароль?
-                  </button>
-                  <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} className="text-[14px] text-accent underline underline-offset-4">
-                    {authMode === 'signin' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
-                  </button>
+                  <div className="flex items-center justify-between gap-3 py-2">
+                    <button type="button" onClick={() => setAuthMode('reset')} className="text-[14px] text-accent underline underline-offset-4">
+                      Забыли пароль?
+                    </button>
+                    <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} className="text-[14px] text-accent underline underline-offset-4">
+                      {authMode === 'signin' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
+                    </button>
+                  </div>
                 </form>
                 {error && <p className="mt-2 text-center text-[13px] text-coral">{error}</p>}
                 {info && <p className="mt-2 text-center text-[13px] text-ink2">{info}</p>}
@@ -205,27 +203,13 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
             </>
           )}
 
-          <Section title="Тема оформления" subtitle="Светлая / Тёмная / Системная">
-            <div className="space-y-1">
-              <button type="button" onClick={() => setMode('light')} className={themeCls('light')}>
-                <Sun size={16} /> Светлая
-              </button>
-              <button type="button" onClick={() => setMode('dark')} className={themeCls('dark')}>
-                <Moon size={16} /> Тёмная
-              </button>
-              <button type="button" onClick={() => setMode('system')} className={themeCls('system')}>
-                <Sun size={16} /> <Moon size={16} /> Системная
-              </button>
-            </div>
-          </Section>
-
           <Section title="О приложении">
             <div className="flex items-center justify-between text-[15px] text-ink">
               <span>Версия</span>
               <span className="font-semibold">{APP_VERSION}</span>
             </div>
             <p className="mt-2 text-[12px] text-ink2">
-              JustNotes — простые текстовые заметки в стиле Apple Notes.
+              Made by Evgen. Powered by Supabase & GitHub, 2026
             </p>
           </Section>
         </div>

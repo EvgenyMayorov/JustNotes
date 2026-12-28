@@ -134,3 +134,18 @@ textarea {
 .grouped > *:last-child .row-body {
   border-bottom-width: 0;
 }
+
+/* Вертикальные разделители колонок (Apple Notes style) */
+.col-resize {
+  flex: 0 0 auto;
+  width: 5px;
+  cursor: col-resize;
+  transition: background-color 120ms ease;
+  z-index: 10;
+}
+.col-resize:hover {
+  background-color: rgb(var(--accent) / 0.18);
+}
+.col-resize.dragging {
+  background-color: rgb(var(--accent) / 0.55);
+}

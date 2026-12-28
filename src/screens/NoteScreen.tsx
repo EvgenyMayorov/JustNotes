@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ListChecks } from 'lucide-react'
+import { ChevronLeft, Check, Copy, ListChecks, Pin, Share2, Trash2 } from 'lucide-react'
 import { Checkbox } from '../components/Checkbox'
 import { makeBlock, parseContent, serializeBody, type Block } from '../lib/blocks'
 import { formatFullDate } from '../lib/format'
@@ -223,45 +223,49 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           <button
             type="button"
             onClick={addChecklist}
+            title="Добавить чек-лист"
             aria-label="Добавить чек-лист"
             className="flex h-10 items-center gap-2 rounded-lg px-2 text-[15px] text-coral active:bg-fill"
           >
             <ListChecks size={20} />
-            Добавить список
           </button>
         </div>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={pinNote}
+            title={note?.pinned ? 'Открепить' : 'Закрепить'}
             aria-label="Закрепить/Открепить"
-            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
+            className={`flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-colors active:opacity-40 ${note?.pinned ? 'text-[#F59E0B]' : ''}`}
           >
-            {note?.pinned ? 'Раззакрепить' : 'Закрепить'}
+            <Pin size={20} className={note?.pinned ? 'text-[#F59E0B]' : ''} />
           </button>
           <button
             type="button"
             onClick={trashIt}
+            title="В корзину"
             aria-label="В корзину"
-            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-coral transition-opacity active:opacity-40"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-coral transition-opacity active:opacity-40"
           >
-            В корзину
+            <Trash2 size={20} />
           </button>
           <button
             type="button"
             onClick={shareNote}
+            title="Поделиться"
             aria-label="Поделиться"
-            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
           >
-            Поделиться
+            <Share2 size={20} />
           </button>
           <button
             type="button"
             onClick={() => void copyNote()}
+            title="Скопировать"
             aria-label="Копировать"
-            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
+            className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
           >
-            {copied ? 'Скопировано!' : 'Скопировать'}
+            {copied ? <Check size={20} className="text-[#F59E0B]" /> : <Copy size={20} />}
           </button>
           <span className="text-[13px] text-ink2">{note ? formatFullDate(note.updatedAt) : ''}</span>
         </div>

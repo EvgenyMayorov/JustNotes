@@ -66,7 +66,7 @@ export function translateAuthError(message: string): string {
   const m = message.toLowerCase()
   if (m.includes('invalid login credentials')) return 'Неверный email или пароль'
   if (m.includes('already registered') || m.includes('already been registered')) return 'Этот email уже зарегистрирован'
-  if (m.includes('email not confirmed')) return 'Подтвердите email по ссылке из письма'
+  if (m.includes('email not confirmed')) return 'Проверьте почту для подтверждения регистрации'
   if (m.includes('password should be')) return 'Пароль слишком короткий (минимум 6 символов)'
   if (m.includes('valid email') || m.includes('invalid email')) return 'Введите корректный email'
   if (m.includes('rate limit')) return 'Слишком много попыток. Попробуйте позже'
@@ -95,6 +95,19 @@ interface AuthValue {
 }
 
 const AuthContext = createContext<AuthValue | null>(null)
+
+const AUTH_TIMEOUT_MS = 10_000
+
+/** Гоняем промисы Supabase с таймаутом 10 с, чтобы пользователь никогда не зависал на бесконечной загрузке. */
+function withTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Превышено время ожидания запроса к серверу (10 секунд)')), AUTH_TIMEOUT_MS)
+  })
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer)
+  })
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuthState] = useState<AuthState>(readAuth)
@@ -169,7 +182,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback<AuthValue['signIn']>(
     async (email, password) => {
       if (!supabase) throw new Error('Supabase не настроен')
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+      const { data, error } = await withTimeout(
+        supabase.auth.signInWithPassword({ email, password }),
+      )
       if (error) throw new Error(translateAuthError(error.message))
       if (!data.user) throw new Error('Не удалось войти')
       // При входе по почте локальные папки и заметки переносятся в облачную базу
@@ -182,7 +197,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signUp = useCallback<AuthValue['signUp']>(
     async (email, password) => {
       if (!supabase) throw new Error('Supabase не настроен')
-      const { data, error } = await supabase.auth.signUp({ email, password })
+      const { data, error } = await withTimeout(
+        supabase.auth.signUp({ email, password }),
+      )
       if (error) throw new Error(translateAuthError(error.message))
       if (data.session && data.user) {
         if (prevAuthRef.current.mode === 'local') mergeLocalIntoCloud(data.user.id)
@@ -197,9 +214,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback<AuthValue['resetPassword']>(
     async (email) => {
       if (!supabase) throw new Error('Supabase не настроен')
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + window.location.pathname,
-      })
+      const { error } = await withTimeout(
+        supabase.auth.resetPasswordForEmail(email, {
+          redirectTo: window.location.origin + window.location.pathname,
+        }),
+      )
       if (error) throw new Error(translateAuthError(error.message))
     },
     [],

@@ -1,2 +1,4 @@
-// Версия приложения берётся из package.json (define) при сборке.
-export const APP_VERSION: string = '__APP_VERSION__'
+// Версия приложения берётся из package.json.
+import pkg from '../../package.json'
+
+export const APP_VERSION: string = pkg.version
