@@ -362,6 +362,17 @@ function SidebarNav({
         <div className="flex items-center justify-between px-2 pb-1 pt-4">
           <span className="text-[12px] font-semibold uppercase tracking-wide text-ink2">Папки</span>
         </div>
+        <button
+          type="button"
+          onClick={() => onOpenFolder('all')}
+          className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
+            selectedFolder === 'all' ? 'bg-fill font-medium text-ink' : 'text-ink'
+          }`}
+        >
+          <span className="text-accent"><FolderIcon size={19} /></span>
+          <span className="min-w-0 flex-1 truncate text-[15px]">Все заметки</span>
+          {counts.all !== undefined && <span className="text-[13px] text-ink2">{counts.all}</span>}
+        </button>
         {sortedFolders.map((f) => (
           <SidebarItem
             key={f.id}

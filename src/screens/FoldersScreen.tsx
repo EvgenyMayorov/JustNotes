@@ -124,12 +124,6 @@ export function FoldersScreen({
     >
       <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
         <Row icon={<FolderIcon size={22} />} label="Все заметки" count={counts.all} onClick={() => onOpenFolder('all')} />
-        <Row
-          icon={<Trash2 size={22} />}
-          label="Недавно удалённые"
-          count={counts.trash}
-          onClick={() => onOpenFolder('trash')}
-        />
       </div>
 
       {sortedFolders.length > 0 && (
@@ -157,6 +151,15 @@ export function FoldersScreen({
           <p className="px-8 pt-2 text-[12px] text-ink2">Удерживайте папку, чтобы удалить её.</p>
         </>
       )}
+
+      <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
+        <Row
+          icon={<Trash2 size={22} />}
+          label="Недавно удалённые"
+          count={counts.trash}
+          onClick={() => onOpenFolder('trash')}
+        />
+      </div>
 
       {creating && (
         <TextPromptModal
