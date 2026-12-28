@@ -21,9 +21,9 @@ function Section({ title, subtitle, children }: SectionProps) {
 }
 
 export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose: () => void }) {
-  const { auth, signIn, signUp, resetPassword, changePassword, signOut } = useAuth()
+  const { auth, signIn, signUp, changePassword, signOut } = useAuth()
 
-  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'reset'>('signin')
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -41,17 +41,12 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
     clearMsg()
     setBusy(true)
     try {
-      if (authMode === 'reset') {
-        await resetPassword(email.trim())
-        setInfo('Письмо для восстановления пароля отправлено. Проверьте почту.')
-        setAuthMode('signin')
-      } else if (authMode === 'signin') {
+      if (authMode === 'signin') {
         await signIn(email.trim(), password)
         setInfo(null)
       } else {
-        const r = await signUp(email.trim(), password)
-        if (r === 'confirm') setInfo('Проверьте почту для подтверждения регистрации')
-        else setInfo(null)
+        await signUp(email.trim(), password)
+        setInfo(null)
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Что-то пошло не так')
@@ -94,7 +89,7 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
     return 'Синхронизировано'
   }
 
-  const inputCls = 'h-11 w-full rounded-lg border border-sep bg-bg pl-12 pr-2 text-[16px] outline-none placeholder:text-ink2/60 focus:border-accent'
+  const inputCls = 'h-11 w-full rounded-lg border border-sep bg-bg pl-11 pr-2 text-[16px] outline-none placeholder:text-ink2/60 focus:border-accent'
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
@@ -132,22 +127,17 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
                   </div>
                   <button type="submit" disabled={busy} className="flex h-12 w-full items-center justify-center rounded-xl bg-accent text-[17px] font-semibold text-on-accent transition-opacity active:opacity-70 disabled:opacity-60">
                     {busy && <Loader2 size={18} className="animate-spin" />}
-                    {authMode === 'signin' ? 'Войти' : authMode === 'reset' ? 'Отправить письмо' : 'Создать аккаунт'}
+                    {authMode === 'signin' ? 'Войти' : 'Создать аккаунт'}
                   </button>
-                  <div className="flex items-center justify-between gap-3 py-2">
-                    <button type="button" onClick={() => setAuthMode('reset')} className="text-[14px] text-accent underline underline-offset-4">
-                      Забыли пароль?
-                    </button>
-                    <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} className="text-[14px] text-accent underline underline-offset-4">
-                      {authMode === 'signin' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
-                    </button>
-                  </div>
+                  <button type="button" onClick={() => setAuthMode(authMode === 'signin' ? 'signup' : 'signin')} className="text-[14px] text-accent underline underline-offset-4">
+                    {authMode === 'signin' ? 'Нет аккаунта? Зарегистрироваться' : 'Уже есть аккаунт? Войти'}
+                  </button>
                 </form>
                 {error && <p className="mt-2 text-center text-[13px] text-coral">{error}</p>}
                 {info && <p className="mt-2 text-center text-[13px] text-ink2">{info}</p>}
               </Section>
               <p className="px-4 py-2 text-[12px] text-ink2">
-                В локальном режиме заметки хранятся только на этом устройстве. Вход по почте перенесёт папки и заметки в облако Supabase.
+                В локальном режиме заметки хранятся только на этом устройстве. Вход по почте перенесёт папки и заметки в облако Yandex Cloud.
               </p>
             </>
           ) : (
@@ -209,7 +199,7 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
               <span className="font-semibold">{APP_VERSION}</span>
             </div>
             <p className="mt-2 text-[12px] text-ink2">
-              Made by Evgen. Powered by Supabase & GitHub, 2026
+              Made by Evgen. Powered by Yandex Cloud & GitHub, 2026
             </p>
           </Section>
         </div>

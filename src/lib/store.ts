@@ -1,30 +1,89 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { supabase } from './supabase'
-import { dataStorageKey } from './auth'
 import { uuid } from './format'
 import { load, persist, type Persisted } from './persist'
-import { runSync } from './sync'
-import type { Folder, FolderRef, Note } from './types'
+import type { Folder, Note } from './types'
+import { pull, push, getTokenFromStorage } from './api'
 
 export type SyncStatus = 'local' | 'idle' | 'syncing' | 'error' | 'offline'
 
 type NotePatch = Partial<Pick<Note, 'title' | 'content' | 'pinned' | 'folderId' | 'deletedAt'>>
 
+export type NotesStore = {
+  folders: Folder[]
+  notes: Note[]
+  status: SyncStatus
+  sync: () => Promise<void>
+  forceSync: () => Promise<void>
+  createNote: (folder: string) => string
+  updateNoteText: (id: string, title: string, content: string) => void
+  togglePin: (id: string) => void
+  trashNote: (id: string) => void
+  restoreNote: (id: string) => void
+  moveNote: (id: string, folderId: string | null) => void
+  deleteNoteForever: (id: string) => void
+  discardIfEmpty: (id: string) => void
+  emptyTrash: () => void
+  createFolder: (name: string) => string
+  deleteFolder: (id: string) => void
+  renameFolder: (id: string, name: string) => void
+}
+
 export function isNoteEmpty(title: string, content: string): boolean {
   return title.trim() === '' && content.replace(/^- \[[ x]\] ?/gm, '').trim() === ''
 }
 
-export function useNotesStore(userId: string | null) {
-  const key = dataStorageKey(userId)
-  const cloud = userId !== null && supabase !== null
+function mergeFolders(local: Folder[], remote: Folder[]): Folder[] {
+  const remoteMap = new Map(remote.map((r) => [r.id, r]))
+  const result: Folder[] = []
+  const seen = new Set<string>()
+  for (const l of local) {
+    const r = remoteMap.get(l.id)
+    if (!r) {
+      result.push(l)
+      seen.add(l.id)
+      continue
+    }
+    seen.add(l.id)
+    if (r.updatedAt > l.updatedAt) result.push(r)
+    else result.push(l)
+  }
+  for (const r of remote) {
+    if (!seen.has(r.id)) result.push(r)
+  }
+  return result
+}
 
-  const [data, setData] = useState<Persisted>(() => load(key, cloud))
+function mergeNotes(local: Note[], remote: Note[]): Note[] {
+  const remoteMap = new Map(remote.map((r) => [r.id, r]))
+  const result: Note[] = []
+  const seen = new Set<string>()
+  for (const l of local) {
+    const r = remoteMap.get(l.id)
+    if (!r) {
+      result.push(l)
+      seen.add(l.id)
+      continue
+    }
+    seen.add(l.id)
+    if (r.updatedAt > l.updatedAt) result.push(r)
+    else result.push(l)
+  }
+  for (const r of remote) {
+    if (!seen.has(r.id)) result.push(r)
+  }
+  return result
+}
+
+export function useNotesStore(userId: string | null) {
+  const key = `justnotes:data:${userId ?? 'local'}`
+  const [data, setData] = useState<Persisted>(() => load(key, false))
   const dataRef = useRef(data)
-  const [status, setStatus] = useState<SyncStatus>(cloud ? 'idle' : 'local')
+  const [status, setStatus] = useState<SyncStatus>('local')
 
   const syncing = useRef(false)
   const again = useRef(false)
   const timer = useRef<number | null>(null)
+  const pushTimer = useRef<number | null>(null)
 
   const write = useCallback(
     (fn: (d: Persisted) => Persisted) => {
@@ -38,7 +97,12 @@ export function useNotesStore(userId: string | null) {
   )
 
   const sync = useCallback(async () => {
-    if (!cloud || !supabase || !userId) return
+    if (!userId) return
+    const token = getTokenFromStorage()
+    if (!token) {
+      setStatus('error')
+      return
+    }
     if (syncing.current) {
       again.current = true
       return
@@ -50,7 +114,21 @@ export function useNotesStore(userId: string | null) {
     syncing.current = true
     setStatus('syncing')
     try {
-      await runSync(supabase, userId, () => dataRef.current, write)
+      const remote = await pull(token)
+      const merged: Persisted = {
+        folders: mergeFolders(dataRef.current.folders, remote.folders),
+        notes: mergeNotes(dataRef.current.notes, remote.notes),
+        dirtyFolders: dataRef.current.dirtyFolders,
+        dirtyNotes: dataRef.current.dirtyNotes,
+        deleted: dataRef.current.deleted,
+      }
+      write(() => merged)
+      await push(token, merged.folders, merged.notes)
+      write((cur) => ({
+        ...cur,
+        dirtyFolders: [],
+        dirtyNotes: [],
+      }))
       setStatus('idle')
     } catch (e) {
       console.warn('[JustNotes] sync failed', e)
@@ -63,30 +141,42 @@ export function useNotesStore(userId: string | null) {
         timer.current = window.setTimeout(() => void sync(), 300)
       }
     }
-  }, [cloud, userId, write])
+  }, [userId, write])
 
-  /** Принудительная синхронизация (кнопка «Синхронизировать»). */
   const forceSync = useCallback(async () => {
-    if (!cloud || !supabase || !userId) return
-    if (!navigator.onLine) { setStatus('offline'); return }
-    syncing.current = true
+    if (!userId) return
+    if (!navigator.onLine) {
+      setStatus('offline')
+      return
+    }
     setStatus('syncing')
     try {
-      await runSync(supabase, userId, () => dataRef.current, write)
+      await sync()
       setStatus('idle')
     } catch (e) {
-      console.warn('[JustNotes] sync failed', e)
+      console.warn('[JustNotes] forceSync failed', e)
       setStatus(navigator.onLine ? 'error' : 'offline')
-    } finally {
-      syncing.current = false
     }
-  }, [cloud, userId, write])
+  }, [userId, sync])
 
   const scheduleSync = useCallback(() => {
-    if (!cloud) return
-    if (timer.current !== null) window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => void sync(), 1200)
-  }, [cloud, sync])
+    if (!userId) return
+    if (pushTimer.current !== null) window.clearTimeout(pushTimer.current)
+    pushTimer.current = window.setTimeout(async () => {
+      const token = getTokenFromStorage()
+      if (!token) return
+      try {
+        await push(token, dataRef.current.folders, dataRef.current.notes)
+        write((cur) => ({
+          ...cur,
+          dirtyFolders: [],
+          dirtyNotes: [],
+        }))
+      } catch (e) {
+        console.warn('[JustNotes] debounced push failed', e)
+      }
+    }, 800)
+  }, [userId, write])
 
   const commit = useCallback(
     (fn: (d: Persisted) => Persisted) => {
@@ -97,10 +187,8 @@ export function useNotesStore(userId: string | null) {
     [write, scheduleSync],
   )
 
-  // Фоновая синхронизация: старт, возврат в сеть, возврат на вкладку, периодически
   useEffect(() => {
-    if (!cloud) return
-    void sync()
+    if (!userId) return
     const onOnline = () => void sync()
     const onVisible = () => {
       if (document.visibilityState === 'visible') void sync()
@@ -114,10 +202,17 @@ export function useNotesStore(userId: string | null) {
       window.clearInterval(interval)
       if (timer.current !== null) window.clearTimeout(timer.current)
     }
-  }, [cloud, sync])
+  }, [userId, sync])
+
+  // После входа/регистрации сразу синхронизируем с облаком (pull -> merge -> push)
+  useEffect(() => {
+    if (userId !== null && getTokenFromStorage()) {
+      void sync()
+    }
+  }, [userId, sync])
 
   const createNote = useCallback(
-    (folder: FolderRef): string => {
+    (folder: string): string => {
       const id = uuid()
       const now = new Date().toISOString()
       const note: Note = {
@@ -141,7 +236,8 @@ export function useNotesStore(userId: string | null) {
       commit((d) => {
         const cur = d.notes.find((n) => n.id === id)
         if (!cur) return d
-        const changed = (Object.keys(patch) as (keyof NotePatch)[]).some((k) => patch[k] !== cur[k])
+        const keys = Object.keys(patch) as Array<keyof NotePatch>
+        const changed = keys.some((k) => patch[k] !== cur[k])
         if (!changed) return d
         const updated: Note = { ...cur, ...patch, updatedAt: new Date().toISOString() }
         return {
@@ -171,8 +267,13 @@ export function useNotesStore(userId: string | null) {
     (id: string) => patchNote(id, { deletedAt: new Date().toISOString(), pinned: false }),
     [patchNote],
   )
+
   const restoreNote = useCallback((id: string) => patchNote(id, { deletedAt: null }), [patchNote])
-  const moveNote = useCallback((id: string, folderId: string | null) => patchNote(id, { folderId }), [patchNote])
+
+  const moveNote = useCallback(
+    (id: string, folderId: string | null) => patchNote(id, { folderId }),
+    [patchNote],
+  )
 
   const deleteNoteForever = useCallback(
     (id: string) => {
@@ -182,27 +283,28 @@ export function useNotesStore(userId: string | null) {
           ...d,
           notes: d.notes.filter((n) => n.id !== id),
           dirtyNotes: d.dirtyNotes.filter((x) => x !== id),
-          deleted: cloud ? [...d.deleted, { table: 'notes', id }] : d.deleted,
+          deleted: userId ? [...d.deleted, { table: 'notes' as const, id }] : d.deleted,
         }
       })
     },
-    [commit, cloud],
+    [userId, commit],
   )
 
   const renameFolder = useCallback((id: string, name: string) => {
     const trimmed = name.trim()
     if (!trimmed) return
-    commit((d) => ({ ...d, folders: d.folders.map((f) => (f.id === id ? { ...f, name: trimmed, updatedAt: new Date().toISOString() } : f)) }))
+    commit((d) => ({
+      ...d,
+      folders: d.folders.map((f) =>
+        f.id === id ? { ...f, name: trimmed, updatedAt: new Date().toISOString() } : f,
+      ),
+    }))
   }, [commit])
 
-  /** Пустая заметка при выходе из редактора удаляется без следа (как в Apple Notes). */
-  const discardIfEmpty = useCallback(
-    (id: string) => {
-      const n = dataRef.current.notes.find((x) => x.id === id)
-      if (n && n.deletedAt === null && isNoteEmpty(n.title, n.content)) deleteNoteForever(id)
-    },
-    [deleteNoteForever],
-  )
+  const discardIfEmpty = useCallback((id: string) => {
+    const n = dataRef.current.notes.find((x) => x.id === id)
+    if (n && n.deletedAt === null && isNoteEmpty(n.title, n.content)) deleteNoteForever(id)
+  }, [deleteNoteForever])
 
   const emptyTrash = useCallback(() => {
     commit((d) => {
@@ -213,23 +315,19 @@ export function useNotesStore(userId: string | null) {
         ...d,
         notes: d.notes.filter((n) => !ids.has(n.id)),
         dirtyNotes: d.dirtyNotes.filter((x) => !ids.has(x)),
-        deleted: cloud ? [...d.deleted, ...trashed.map((n) => ({ table: 'notes' as const, id: n.id }))] : d.deleted,
+        deleted: userId ? [...d.deleted, ...trashed.map((n) => ({ table: 'notes' as const, id: n.id }))] : d.deleted,
       }
     })
-  }, [commit, cloud])
+  }, [userId, commit])
 
-  const createFolder = useCallback(
-    (name: string): string => {
-      const id = uuid()
-      const now = new Date().toISOString()
-      const folder: Folder = { id, name: name.trim(), createdAt: now, updatedAt: now }
-      commit((d) => ({ ...d, folders: [...d.folders, folder], dirtyFolders: [...d.dirtyFolders, id] }))
-      return id
-    },
-    [commit],
-  )
+  const createFolder = useCallback((name: string): string => {
+    const id = uuid()
+    const now = new Date().toISOString()
+    const folder: Folder = { id, name: name.trim(), createdAt: now, updatedAt: now }
+    commit((d) => ({ ...d, folders: [...d.folders, folder], dirtyFolders: [...d.dirtyFolders, id] }))
+    return id
+  }, [commit])
 
-  /** Удаление папки: её заметки уходят в «Недавно удалённые». */
   const deleteFolder = useCallback(
     (id: string) => {
       commit((d) => {
@@ -247,11 +345,11 @@ export function useNotesStore(userId: string | null) {
           notes,
           dirtyFolders: d.dirtyFolders.filter((x) => x !== id),
           dirtyNotes: Array.from(new Set([...d.dirtyNotes, ...touched])),
-          deleted: cloud ? [...d.deleted, { table: 'folders', id }] : d.deleted,
+          deleted: userId ? [...d.deleted, { table: 'folders', id }] : d.deleted,
         }
       })
     },
-    [commit, cloud],
+    [userId, commit],
   )
 
   return useMemo(
@@ -274,25 +372,6 @@ export function useNotesStore(userId: string | null) {
       deleteFolder,
       renameFolder,
     }),
-    [
-      data,
-      status,
-      sync,
-      forceSync,
-      createNote,
-      updateNoteText,
-      togglePin,
-      trashNote,
-      restoreNote,
-      moveNote,
-      deleteNoteForever,
-      discardIfEmpty,
-      emptyTrash,
-      createFolder,
-      deleteFolder,
-      renameFolder,
-    ],
+    [data, status, sync, forceSync, createNote, updateNoteText, togglePin, trashNote, restoreNote, moveNote, deleteNoteForever, discardIfEmpty, emptyTrash, createFolder, deleteFolder, renameFolder],
   )
 }
-
-export type NotesStore = ReturnType<typeof useNotesStore>

@@ -5,10 +5,10 @@ export type Table = 'notes' | 'folders'
 export interface Persisted {
   folders: Folder[]
   notes: Note[]
-  /** Локально изменённые, но ещё не отправленные в Supabase записи. */
+  /** Локально изменённые, но ещё не отправленные в облако записи. */
   dirtyFolders: string[]
   dirtyNotes: string[]
-  /** Удалённые локально записи, удаление которых ещё не доехало до Supabase. */
+  /** Удалённые локально записи, удаление которых ещё не доехало до облака. */
   deleted: { table: Table; id: string }[]
 }
 

@@ -9,7 +9,6 @@ import { TextPromptModal } from './components/Sheets'
 import { useAuth } from './lib/auth'
 import { useNotesStore, type NotesStore } from './lib/store'
 import { useBreakpoint } from './lib/useBreakpoint'
-import { RecoveryScreen } from './screens/AuthScreen'
 import { FoldersScreen } from './screens/FoldersScreen'
 import { ListScreen } from './screens/ListScreen'
 import { NoteScreen } from './screens/NoteScreen'
@@ -43,16 +42,13 @@ function readStoredWidth(key: string, min: number, max: number, fallback: number
 }
 
 export function App() {
-  const { recovery } = useAuth()
-  // Экран ввода нового пароля при переходе по ссылке из письма восстановления
-  if (recovery) return <RecoveryScreen />
   return <Shell />
 }
 
 function Shell() {
   const { auth } = useAuth()
   const bp = useBreakpoint()
-  // Локальный режим или облачный (Supabase), если пользователь авторизован
+  // Локальный режим или облачный (Yandex Cloud), если пользователь авторизован
   const userId = auth.mode === 'cloud' ? auth.userId : null
   const store = useNotesStore(userId)
 
