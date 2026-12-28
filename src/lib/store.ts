@@ -65,6 +65,23 @@ export function useNotesStore(userId: string | null) {
     }
   }, [cloud, userId, write])
 
+  /** Принудительная синхронизация (кнопка «Синхронизировать»). */
+  const forceSync = useCallback(async () => {
+    if (!cloud || !supabase || !userId) return
+    if (!navigator.onLine) { setStatus('offline'); return }
+    syncing.current = true
+    setStatus('syncing')
+    try {
+      await runSync(supabase, userId, () => dataRef.current, write)
+      setStatus('idle')
+    } catch (e) {
+      console.warn('[JustNotes] sync failed', e)
+      setStatus(navigator.onLine ? 'error' : 'offline')
+    } finally {
+      syncing.current = false
+    }
+  }, [cloud, userId, write])
+
   const scheduleSync = useCallback(() => {
     if (!cloud) return
     if (timer.current !== null) window.clearTimeout(timer.current)
@@ -172,6 +189,12 @@ export function useNotesStore(userId: string | null) {
     [commit, cloud],
   )
 
+  const renameFolder = useCallback((id: string, name: string) => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    commit((d) => ({ ...d, folders: d.folders.map((f) => (f.id === id ? { ...f, name: trimmed, updatedAt: new Date().toISOString() } : f)) }))
+  }, [commit])
+
   /** Пустая заметка при выходе из редактора удаляется без следа (как в Apple Notes). */
   const discardIfEmpty = useCallback(
     (id: string) => {
@@ -237,6 +260,7 @@ export function useNotesStore(userId: string | null) {
       notes: data.notes,
       status,
       sync,
+      forceSync,
       createNote,
       updateNoteText,
       togglePin,
@@ -248,11 +272,13 @@ export function useNotesStore(userId: string | null) {
       emptyTrash,
       createFolder,
       deleteFolder,
+      renameFolder,
     }),
     [
       data,
       status,
       sync,
+      forceSync,
       createNote,
       updateNoteText,
       togglePin,
@@ -264,6 +290,7 @@ export function useNotesStore(userId: string | null) {
       emptyTrash,
       createFolder,
       deleteFolder,
+      renameFolder,
     ],
   )
 }

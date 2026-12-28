@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, Copy, ListChecks, Pin, Share2, Trash2 } from 'lucide-react'
+import { ChevronLeft, ListChecks } from 'lucide-react'
 import { Checkbox } from '../components/Checkbox'
 import { makeBlock, parseContent, serializeBody, type Block } from '../lib/blocks'
 import { formatFullDate } from '../lib/format'
@@ -46,7 +46,8 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
       save()
     }, AUTOSAVE_MS)
   }, [save])
-  const onTitleChange = (v: string) => {
+  const onTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value
     setTitle(v)
     titleRef.current = v
     scheduleSave()
@@ -168,7 +169,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
       timerRef.current = null
     }
     if (note) {
-      const b = parseContent(note.content)
+      const b = parseContent(note.title ?? '', note.content)
       setTitle(note.title)
       titleRef.current = note.title
       blocksRef.current = b
@@ -291,7 +292,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                     key={b.key}
                     className="flex items-start gap-2 p-2 rounded border border-sep/50 bg-fill/50 mb-2"
                   >
-                    <Checkbox checked={b.checked} onToggle={toggleTodo(b.key)} />
+                    <Checkbox checked={b.checked} onToggle={() => toggleTodo(b.key)} />
                     <input
                       ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}
                       type="text"

@@ -1,5 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Folder as FolderIcon, Menu, Settings as SettingsIcon, SquarePen, Trash2 } from 'lucide-react'
+import { getRemoteVersion, isNewer, isStandalone } from './lib/versionCheck'
+import { APP_VERSION } from './lib/version'
+import { Toolbar } from './components/Toolbar'
+import { UpdateVersionModal } from './components/UpdateVersionModal'
+import { PwaInstallBanner } from './components/PwaInstallBanner'
+import { TextPromptModal } from './components/Sheets'
 import { useAuth } from './lib/auth'
 import { useNotesStore, type NotesStore } from './lib/store'
 import { useBreakpoint } from './lib/useBreakpoint'
@@ -31,18 +37,47 @@ function Shell() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [screen, setScreen] = useState<'folders' | 'list' | 'note'>('folders')
   const [autoFocusId, setAutoFocusId] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [showUpdateModal, setShowUpdateModal] = useState(false)
+  const [showInstallBanner, setShowInstallBanner] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [newFolderOpen, setNewFolderOpen] = useState(false)
+
+  // Проверка версии приложения при старте и при возврате вкладки во фокус
+  useEffect(() => {
+    const check = async () => {
+      const v = await getRemoteVersion()
+      if (v && isNewer(v, APP_VERSION)) setShowUpdateModal(true)
+    }
+    check()
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void check()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+
+  // Показываем баннер установки PWA (iOS/Android) через короткую задержку после загрузки
+  useEffect(() => {
+    if (!isStandalone() && !sessionStorage.getItem('justnotes:install-hint')) {
+      const timer = setTimeout(() => setShowInstallBanner(true), 800)
+      return () => clearTimeout(timer)
+    }
+  }, [])
 
   const allNotes = store.notes
 
   // Заметки выбранной папки («Все заметки» или «Недавно удалённые»)
   const visibleNotes = useMemo(() => {
+    const q = searchQuery.toLowerCase()
     return allNotes.filter((n) => {
       if (selectedFolder === 'trash') return n.deletedAt !== null
       if (n.deletedAt !== null) return false
       if (selectedFolder !== 'all' && n.folderId !== selectedFolder) return false
+      if (q && n.title.toLowerCase().indexOf(q) === -1 && n.content.toLowerCase().indexOf(q) === -1) return false
       return true
     })
-  }, [allNotes, selectedFolder])
+  }, [allNotes, selectedFolder, searchQuery])
 
   const selectedNote = useMemo(() => {
     if (!selectedNoteId) return null
@@ -136,13 +171,44 @@ function Shell() {
   )
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-bg">
-      {/* Колонка 1: сайдбар папок (только десктоп) */}
-      {bp === 'desktop' && (
-        <aside className="flex w-60 shrink-0 flex-col border-r border-sep bg-[#F5F4F0] dark:bg-[#1C1C1E]">
-          {sidebar}
-        </aside>
+    <>
+      <Toolbar
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((s) => !s)}
+        noteCount={visibleNotes.filter((n) => n.deletedAt === null && (selectedFolder === 'all' || n.folderId === selectedFolder)).length}
+        onAllNotes={() => setSelectedFolder('all')}
+        onNewFolder={() => setNewFolderOpen(true)}
+        onNewNote={newNote}
+        onTrash={() => setSelectedFolder('trash')}
+        onSync={() => void store.forceSync()}
+        syncing={store.status === 'syncing'}
+        onSettings={() => setSettingsOpen(true)}
+        search={searchQuery}
+        setSearch={setSearchQuery}
+      />
+      {showInstallBanner && (
+        <PwaInstallBanner visible={showInstallBanner} onClose={() => setShowInstallBanner(false)} />
       )}
+      {showUpdateModal && (
+        <UpdateVersionModal onClose={() => setShowUpdateModal(false)} />
+      )}
+      {newFolderOpen && (
+        <TextPromptModal
+          title="Новая папка"
+          message="Введите название для этой папки."
+          placeholder="Название"
+          confirmLabel="Сохранить"
+          onSubmit={(name) => store.createFolder(name)}
+          onClose={() => setNewFolderOpen(false)}
+        />
+      )}
+      <div className="flex h-screen w-screen overflow-hidden bg-bg pt-12">
+        {/* Колонка 1: сайдбар папок (только десктоп) */}
+        {bp === 'desktop' && sidebarOpen && (
+          <aside className="flex w-60 shrink-0 flex-col border-r border-sep bg-[#F5F4F0] dark:bg-[#1C1C1E]">
+            {sidebar}
+          </aside>
+        )}
 
       {/* Планшет: панель папок выезжает по кнопке */}
       {bp === 'tablet' && drawerOpen && (
@@ -179,6 +245,7 @@ function Shell() {
 
       {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
     </div>
+  </>
   )
 }
 /** Содержимое сайдбара папок: разделы, папки, внизу — настройки профиля. */
