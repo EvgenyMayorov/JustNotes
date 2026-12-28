@@ -12,12 +12,14 @@ function Row({
   count,
   onClick,
   onLong,
+  onDelete,
 }: {
   icon: ReactNode
   label: string
   count: number
   onClick: () => void
   onLong?: () => void
+  onDelete?: () => void
 }) {
   const lp = useLongPress(() => onLong?.())
   return (
@@ -36,6 +38,19 @@ function Row({
         <span className="mr-1 text-[17px] text-ink2">{count}</span>
         <ChevronRight size={18} className="text-ink2/60" />
       </span>
+      {onDelete && (
+        <span
+          role="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            onDelete()
+          }}
+          className="flex w-11 shrink-0 items-center justify-center text-ink2"
+          title="Удалить папку"
+        >
+          <Trash2 size={18} />
+        </span>
+      )}
     </button>
   )
 }
@@ -129,6 +144,13 @@ export function FoldersScreen({
                 count={counts.byFolder.get(f.id) ?? 0}
                 onClick={() => onOpenFolder(f.id)}
                 onLong={() => setMenuFolder(f.id)}
+                onDelete={async () => {
+                  const confirmText = `Удалить папку "${f.name}"?\nЗаметки из неё останутся во «Всех заметках» (без папки).`
+                  if (window.confirm(confirmText)) {
+                    await store.deleteFolder(f.id)
+                    onOpenFolder('all')
+                  }
+                }}
               />
             ))}
           </div>
@@ -155,7 +177,14 @@ export function FoldersScreen({
               label: 'Удалить папку',
               destructive: true,
               icon: <Trash2 size={20} />,
-              onSelect: () => store.deleteFolder(menu.id),
+              onSelect: async () => {
+                const confirmText = `Удалить папку "${menu.name}"?\nЗаметки из неё останутся во «Всех заметках» (без папки).`
+                if (window.confirm(confirmText)) {
+                  await store.deleteFolder(menu.id)
+                  onOpenFolder('all')
+                  setMenuFolder(null)
+                }
+              },
             },
           ]}
         />

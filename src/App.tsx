@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Folder as FolderIcon, Menu, SquarePen } from 'lucide-react'
+import { Folder as FolderIcon, Menu, SquarePen, Trash2 } from 'lucide-react'
 import { getRemoteVersion, isNewer, isStandalone } from './lib/versionCheck'
 import { APP_VERSION } from './lib/version'
 import { Toolbar } from './components/Toolbar'
@@ -370,6 +370,13 @@ function SidebarNav({
             count={counts.byFolder.get(f.id) ?? 0}
             active={selectedFolder === f.id}
             onClick={() => onOpenFolder(f.id)}
+            onDelete={async () => {
+              const confirmText = `Удалить папку "${f.name}"?\nЗаметки из неё останутся во «Всех заметках» (без папки).`
+              if (window.confirm(confirmText)) {
+                await store.deleteFolder(f.id)
+                onOpenFolder('all')
+              }
+            }}
           />
         ))}
         {sortedFolders.length === 0 && (
@@ -387,12 +394,14 @@ function SidebarItem({
   count,
   active,
   onClick,
+  onDelete,
 }: {
   icon: React.ReactNode
   label: string
   count?: number
   active?: boolean
   onClick: () => void
+  onDelete?: () => void
 }) {
   return (
     <button
@@ -405,6 +414,16 @@ function SidebarItem({
       <span className="text-accent">{icon}</span>
       <span className="min-w-0 flex-1 truncate text-[15px]">{label}</span>
       {count !== undefined && <span className="text-[13px] text-ink2">{count}</span>}
+      {onDelete && (
+        <button
+          type="button"
+          onClick={onDelete}
+          className={`flex h-8 w-8 items-center justify-center rounded-lg bg-coral text-[12px] font-medium text-white transition-colors active:opacity-70 ml-2`}
+          title="Удалить папку"
+        >
+          <Trash2 size={16} />
+        </button>
+      )}
     </button>
   )
 }

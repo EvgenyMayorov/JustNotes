@@ -329,7 +329,8 @@ export function useNotesStore(userId: string | null) {
   }, [commit])
 
   const deleteFolder = useCallback(
-    (id: string) => {
+    async (id: string) => {
+      const token = getTokenFromStorage()
       commit((d) => {
         if (!d.folders.some((f) => f.id === id)) return d
         const now = new Date().toISOString()
@@ -337,7 +338,7 @@ export function useNotesStore(userId: string | null) {
         const notes = d.notes.map((n) => {
           if (n.folderId !== id) return n
           touched.push(n.id)
-          return { ...n, folderId: null, deletedAt: n.deletedAt ?? now, pinned: false, updatedAt: now }
+          return { ...n, folderId: null, updatedAt: now }
         })
         return {
           ...d,
@@ -348,6 +349,20 @@ export function useNotesStore(userId: string | null) {
           deleted: userId ? [...d.deleted, { table: 'folders', id }] : d.deleted,
         }
       })
+      // Синхронизация с бэкендом
+      if (token) {
+        try {
+          const cur = dataRef.current
+          await push(token, cur.folders, cur.notes)
+          write((cur) => ({
+            ...cur,
+            dirtyFolders: [],
+            dirtyNotes: [],
+          }))
+        } catch (e) {
+          console.warn('[JustNotes] deleteFolder push failed', e)
+        }
+      }
     },
     [userId, commit],
   )

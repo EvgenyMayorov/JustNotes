@@ -39,23 +39,42 @@ interface Options {
   timeoutMs?: number;
 }
 
+/** Извлекает понятный текст ошибки из JSON-ответа бэкенда */
+function extractErrorMessage(text: string): string | null {
+  try {
+    const data = JSON.parse(text);
+    if (data && (data.error || data.errorMessage)) {
+      return String(data.error || data.errorMessage);
+    }
+  } catch {
+    /* not JSON — ignore */
+  }
+  return null;
+}
+
 async function apiRequest(path: string, opts: Options = {}): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 12_000);
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (opts.token) headers['Authorization'] = `Bearer ${opts.token}`;
+  if (opts.token) headers['X-Auth-Token'] = opts.token;
+
+  let bodyPayload: unknown = opts.body;
+  if (opts.token && bodyPayload && typeof bodyPayload === 'object' && !Array.isArray(bodyPayload)) {
+    bodyPayload = { ...bodyPayload, token: opts.token };
+  }
 
   try {
     const res = await fetch(`${BASE_URL}/${path}`, {
       method: 'POST',
       headers,
-      body: opts.body ? JSON.stringify(opts.body) : undefined,
+      body: bodyPayload ? JSON.stringify(bodyPayload) : undefined,
       signal: controller.signal,
     });
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(text || `Ошибка сервера (${res.status})`);
+      const message = (extractErrorMessage(text) ?? text) || `Ошибка сервера (${res.status})`;
+      throw new Error(message);
     }
     if (res.status === 204) return null;
     return await res.json();
