@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
+import type { Persisted } from './persist'
 
 export type AuthState =
   | { mode: 'out' }
@@ -33,6 +34,34 @@ function writeAuth(a: AuthState) {
   }
 }
 
+// Функция переноса локальных данных в облако при входе по почте
+function mergeLocalIntoCloud(userId: string) {
+  try {
+    const raw = localStorage.getItem('justnotes:data:local')
+    if (!raw) return
+    const local = JSON.parse(raw) as Persisted
+    if (!local.folders?.length && !local.notes?.length) return
+    const cloudKey = `justnotes:data:${userId}`
+    let cloud: Persisted = { folders: [], notes: [], dirtyFolders: [], dirtyNotes: [], deleted: [] }
+    const cloudRaw = localStorage.getItem(cloudKey)
+    if (cloudRaw) {
+      try {
+        const p = JSON.parse(cloudRaw) as Partial<Persisted>
+        cloud = { folders: p.folders ?? [], notes: p.notes ?? [], dirtyFolders: p.dirtyFolders ?? [], dirtyNotes: p.dirtyNotes ?? [], deleted: p.deleted ?? [] }
+      } catch {}
+    }
+    const merged: Persisted = {
+      ...cloud,
+      folders: [...cloud.folders, ...local.folders],
+      notes: [...cloud.notes, ...local.notes],
+      dirtyFolders: Array.from(new Set([...cloud.dirtyFolders, ...local.dirtyFolders])),
+      dirtyNotes: Array.from(new Set([...cloud.dirtyNotes, ...local.dirtyNotes])),
+      deleted: cloud.deleted,
+    }
+    localStorage.setItem(cloudKey, JSON.stringify(merged))
+  } catch {}
+}
+
 export function translateAuthError(message: string): string {
   const m = message.toLowerCase()
   if (m.includes('invalid login credentials')) return 'Неверный email или пароль'
@@ -47,12 +76,18 @@ export function translateAuthError(message: string): string {
 
 interface AuthValue {
   auth: AuthState
+  /** Есть ли при переходе по ссылке из письма восстановления пароля. */
+  recovery: boolean
+  /** Сбросить флаг восстановления и перейти в обычный режим приложения. */
+  clearRecovery: () => void
   cloudAvailable: boolean
   signIn: (email: string, password: string) => Promise<void>
   /** Возвращает 'confirm', если нужно подтвердить email. */
   signUp: (email: string, password: string) => Promise<'ok' | 'confirm'>
   /** Отправляет письмо для восстановления пароля на указанный email. */
   resetPassword: (email: string) => Promise<void>
+  /** Меняет пароль текущего пользователя. */
+  changePassword: (password: string) => Promise<void>
   signOut: () => Promise<void>
   enterLocal: () => void
   /** Выйти из локального режима на экран входа (локальные данные сохраняются). */
@@ -63,11 +98,17 @@ const AuthContext = createContext<AuthValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuthState] = useState<AuthState>(readAuth)
+  const [recovery, setRecovery] = useState(false)
+  const prevAuthRef = useRef<AuthState>(auth)
+
+  const clearRecovery = useCallback(() => setRecovery(false), [])
 
   const setAuth = useCallback((a: AuthState) => {
+    const prev = auth
     writeAuth(a)
     setAuthState(a)
-  }, [])
+    prevAuthRef.current = prev
+  }, [auth])
 
   // Фоновая проверка сессии; приложение стартует мгновенно по кэшу
   useEffect(() => {
@@ -100,6 +141,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           writeAuth({ mode: 'out' })
           return { mode: 'out' }
         })
+      } else if (event === 'PASSWORD_RECOVERY') {
+        // Пользователь перешёл по ссылке из письма восстановления пароля
+        setRecovery(true)
+        if (session) {
+          const next: AuthState = { mode: 'cloud', userId: session.user.id, email: session.user.email ?? '' }
+          writeAuth(next)
+          setAuthState(next)
+        }
       } else if (session && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')) {
         setAuthState((cur) => {
           if (cur.mode === 'local') return cur
@@ -123,6 +172,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
       if (error) throw new Error(translateAuthError(error.message))
       if (!data.user) throw new Error('Не удалось войти')
+      // При входе по почте локальные папки и заметки переносятся в облачную базу
+      if (prevAuthRef.current.mode === 'local') mergeLocalIntoCloud(data.user.id)
       setAuth({ mode: 'cloud', userId: data.user.id, email: data.user.email ?? email })
     },
     [setAuth],
@@ -134,6 +185,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.auth.signUp({ email, password })
       if (error) throw new Error(translateAuthError(error.message))
       if (data.session && data.user) {
+        if (prevAuthRef.current.mode === 'local') mergeLocalIntoCloud(data.user.id)
         setAuth({ mode: 'cloud', userId: data.user.id, email: data.user.email ?? email })
         return 'ok'
       }
@@ -145,11 +197,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback<AuthValue['resetPassword']>(
     async (email) => {
       if (!supabase) throw new Error('Supabase не настроен')
-      const { error } = await supabase.auth.resetPasswordForEmail(email)
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin + window.location.pathname,
+      })
       if (error) throw new Error(translateAuthError(error.message))
     },
     [],
   )
+
+  const changePassword = useCallback<AuthValue['changePassword']>(async (password) => {
+    if (!supabase) throw new Error('Supabase не настроен')
+    const { error } = await supabase.auth.updateUser({ password })
+    if (error) throw new Error(translateAuthError(error.message))
+  }, [])
 
   const signOut = useCallback(async () => {
     try {
@@ -164,8 +224,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const leaveLocal = useCallback(() => setAuth({ mode: 'out' }), [setAuth])
 
   const value = useMemo<AuthValue>(
-    () => ({ auth, cloudAvailable: supabase !== null, signIn, signUp, resetPassword, signOut, enterLocal, leaveLocal }),
-    [auth, signIn, signUp, resetPassword, signOut, enterLocal, leaveLocal],
+    () => ({
+      auth,
+      recovery,
+      clearRecovery,
+      cloudAvailable: supabase !== null,
+      signIn,
+      signUp,
+      resetPassword,
+      changePassword,
+      signOut,
+      enterLocal,
+      leaveLocal,
+    }),
+    [auth, recovery, clearRecovery, signIn, signUp, resetPassword, changePassword, signOut, enterLocal, leaveLocal],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -1,91 +1,335 @@
-import { useMemo } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ChevronLeft, Copy, ListChecks, Pin, Share2, Trash2 } from 'lucide-react'
 import { Checkbox } from '../components/Checkbox'
-import { parseContent } from '../lib/blocks'
+import { makeBlock, parseContent, serializeBody, type Block } from '../lib/blocks'
+import { formatFullDate } from '../lib/format'
 import type { Note } from '../lib/types'
 import type { NotesStore } from '../lib/store'
 
-export function NoteScreen({ note, store }: { note: Note | null; store: NotesStore }) {
-  // Parse note into blocks (first block is the title, rest are body)
-  const blocks = useMemo(() => (note ? parseContent(note.title, note.content) : []), [note])
+const AUTOSAVE_MS = 400
 
-  // Toggle a checklist item's checked state
+interface Props {
+  note: Note | null
+  store: NotesStore
+  autoFocus?: boolean
+  onBack?: () => void
+}
+
+export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
+  const [title, setTitle] = useState('')
+  const [blocks, setBlocks] = useState<Block[]>([makeBlock('p', '')])
+  const [copied, setCopied] = useState(false)
+
+  const titleInputRef = useRef<HTMLInputElement | null>(null)
+  const titleRef = useRef('')
+  const blocksRef = useRef<Block[]>([makeBlock('p', '')])
+  blocksRef.current = blocks
+  const timerRef = useRef<number | null>(null)
+  const noteIdRef = useRef<string | null>(null)
+  const inputsRef = useRef(new Map<string, HTMLInputElement | HTMLTextAreaElement>())
+  const focusKeyRef = useRef<string | null>(null)
+
+  const save = useCallback(() => {
+    const id = noteIdRef.current
+    if (!id) return
+    const cur = store.notes.find((n) => n.id === id)
+    if (!cur) return
+    const t = titleRef.current
+    const c = serializeBody(blocksRef.current)
+    if (cur.title !== t || cur.content !== c) store.updateNoteText(id, t, c)
+  }, [store])
+
+  const scheduleSave = useCallback(() => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current)
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null
+      save()
+    }, AUTOSAVE_MS)
+  }, [save])
+  const onTitleChange = (v: string) => {
+    setTitle(v)
+    titleRef.current = v
+    scheduleSave()
+  }
+
+  const setBlockText = (key: string, text: string) => {
+    const next = blocksRef.current.map((b) => (b.key === key ? { ...b, text } : b))
+    setBlocks(next)
+    scheduleSave()
+  }
+
   const toggleTodo = (key: string) => {
+    const next = blocksRef.current.map((b) => (b.key === key ? { ...b, checked: !b.checked } : b))
+    setBlocks(next)
+    scheduleSave()
+  }
+
+  const addChecklist = () => {
+    const list = [...blocksRef.current]
+    while (list.length > 1 && list[list.length - 1].type === 'p' && list[list.length - 1].text === '') {
+      list.pop()
+    }
+    if (list.length === 1 && list[0].type === 'p' && list[0].text === '') list.pop()
+    const nb = makeBlock('todo', '')
+    const idx = list.findIndex((b) => b.key === nb.key)
+    const next = [...list.slice(0, idx + 1), nb, ...list.slice(idx + 1)]
+    setBlocks(next)
+    focusKeyRef.current = nb.key
+    scheduleSave()
+  }
+
+  const onTodoEnter = (block: Block) => {
+    if (block.text.trim() === '') {
+      const next = blocksRef.current.map((b) => (b.key === block.key ? { ...b, type: 'p' as const, checked: false } : b))
+      setBlocks(next)
+      scheduleSave()
+    } else {
+      const nb = makeBlock('todo', '')
+      const idx = blocksRef.current.findIndex((b) => b.key === block.key)
+      const next = [...blocksRef.current.slice(0, idx + 1), nb, ...blocksRef.current.slice(idx + 1)]
+      setBlocks(next)
+      focusKeyRef.current = nb.key
+      scheduleSave()
+    }
+  }
+
+  const onTodoEmptyBackspace = (block: Block) => {
+    const next = blocksRef.current.map((b) => (b.key === block.key ? { ...b, type: 'p' as const, checked: false } : b))
+    setBlocks(next)
+    scheduleSave()
+  }
+
+  const onParaEnter = (block: Block) => {
+    const nb = makeBlock('p', '')
+    const idx = blocksRef.current.findIndex((b) => b.key === block.key)
+    const next = [...blocksRef.current.slice(0, idx + 1), nb, ...blocksRef.current.slice(idx + 1)]
+    setBlocks(next)
+    focusKeyRef.current = nb.key
+    scheduleSave()
+  }
+
+  const onParaEmptyBackspace = (block: Block) => {
+    const list = blocksRef.current
+    const idx = list.findIndex((b) => b.key === block.key)
+    if (idx <= 0) {
+      if (list.length > 1) {
+        const prev = list[list.length - 2]
+        setBlocks(list.slice(1))
+        focusKeyRef.current = prev.key
+      }
+      return
+    }
+    const prev = list[idx - 1]
+    const next = list.filter((b) => b.key !== block.key)
+    setBlocks(next)
+    focusKeyRef.current = prev.key
+    scheduleSave()
+  }
+
+  const pinNote = () => {
     if (!note) return
-    const updatedBlocks = blocks.map((b) => (b.key === key ? { ...b, checked: !b.checked } : b))
-    // Serialize updated blocks back to content (body only)
-    const newContent = updatedBlocks
-      .slice(1)
-      .map((b) => {
-        if (b.type === 'todo') return `- [${b.checked ? 'x' : ' '}] ${b.text}`
-        return b.text
-      })
-      .join('\n')
-    store.updateNoteText(note.id, note.title, newContent)
+    store.togglePin(note.id)
   }
 
-  if (!note) {
-    return (
-      <div className="flex flex-col overflow-hidden">
-        <h2 className="text-[20px] font-bold mb-4">Редактор заметки</h2>
-        <div className="flex-1 flex items-center justify-center p-8 text-center text-ink2">
-          <p>Выберите заметку</p>
-        </div>
-      </div>
-    )
+  const trashIt = () => {
+    if (!note) return
+    store.trashNote(note.id)
   }
 
+  const restoreNote = () => {
+    if (!note) return
+    store.restoreNote(note.id)
+  }
+
+  const removeForever = () => {
+    if (!note) return
+    store.deleteNoteForever(note.id)
+  }
+
+  const copyNote = async () => {
+    const lines = serializeBody(blocksRef.current).split('\n').map((l) => l.replace(/^- \[[ x]\] /, '• '))
+    const text = [title, ...lines].filter(Boolean).join('\n')
+    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1500) } catch {}
+  }
+
+  const shareNote = async () => {
+    const lines = serializeBody(blocksRef.current).split('\n').map((l) => l.replace(/^- \[[ x]\] /, '• '))
+    const text = [title, ...lines].filter(Boolean).join('\n')
+    const nav: any = navigator
+    if (typeof nav.share === 'function') {
+      try { await nav.share({ title: title || 'Заметка', text }) } catch {}
+    } else {
+      void copyNote()
+    }
+  }
+  useEffect(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    if (note) {
+      const b = parseContent(note.content)
+      setTitle(note.title)
+      titleRef.current = note.title
+      blocksRef.current = b
+      setBlocks(b)
+      noteIdRef.current = note.id
+      if (autoFocus) {
+        window.setTimeout(() => titleInputRef.current?.focus(), 0)
+      }
+    } else {
+      noteIdRef.current = null
+      setTitle('')
+      titleRef.current = ''
+      const empty: Block[] = [makeBlock('p', '')]
+      blocksRef.current = empty
+      setBlocks(empty)
+    }
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+    }
+  }, [note?.id])
+
+  useEffect(() => {
+    const key = focusKeyRef.current
+    if (!key) return
+    focusKeyRef.current = null
+    const el = inputsRef.current.get(key)
+    if (el) {
+      el.focus()
+      const pos = el.value.length
+      try { el.setSelectionRange(pos, pos) } catch {}
+    }
+  }, [blocks])
   return (
-    <div className="flex flex-col overflow-hidden">
-      <h2 className="text-[20px] font-bold mb-4">Редактор заметки</h2>
+    <div className="flex flex-col h-full">
+      <header className="flex items-center justify-between border-b border-sep px-4 py-2 bg-bg/80">
+        <div className="flex items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex h-10 items-center gap-2 rounded-lg px-2 text-[17px] text-ink2 hover:text-accent transition-colors"
+              aria-label="Назад"
+            >
+              <ChevronLeft size={20} />
+              <span>Назад</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={addChecklist}
+            aria-label="Добавить чек-лист"
+            className="flex h-10 items-center gap-2 rounded-lg px-2 text-[15px] text-coral active:bg-fill"
+          >
+            <ListChecks size={20} />
+            Добавить список
+          </button>
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={pinNote}
+            aria-label="Закрепить/Открепить"
+            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
+          >
+            {note?.pinned ? 'Раззакрепить' : 'Закрепить'}
+          </button>
+          <button
+            type="button"
+            onClick={trashIt}
+            aria-label="В корзину"
+            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-coral transition-opacity active:opacity-40"
+          >
+            В корзину
+          </button>
+          <button
+            type="button"
+            onClick={shareNote}
+            aria-label="Поделиться"
+            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
+          >
+            Поделиться
+          </button>
+          <button
+            type="button"
+            onClick={() => void copyNote()}
+            aria-label="Копировать"
+            className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
+          >
+            {copied ? 'Скопировано!' : 'Скопировать'}
+          </button>
+          <span className="text-[13px] text-ink2">{note ? formatFullDate(note.updatedAt) : ''}</span>
+        </div>
+      </header>
+      {note?.deletedAt && (
+        <div className="px-4 py-2 bg-red-50 text-sm text-coral">
+          <span className="font-medium">Заметка в корзине.</span>
+          <button type="button" onClick={restoreNote} className="ml-2 underline">Восстановить</button>
+          <button type="button" onClick={removeForever} className="ml-2 underline">Удалить навсегда</button>
+        </div>
+      )}
 
-      {/* Blocks: first is title (editable input), rest are body */}
-      {blocks.map((b, i) => {
-        if (i === 0 && b.type === 'p') {
-          return (
+      <section className="flex-1 overflow-y-auto p-4">
+        {note ? (
+          <>
             <input
-              key={b.key}
+              ref={titleInputRef}
               type="text"
-              value={b.text}
-              onChange={(e) => store.updateNoteText(note.id, e.target.value, note.content)}
+              value={title}
+              onChange={onTitleChange}
               placeholder="Заголовок"
-              className="w-full bg-transparent outline-none text-[20px] font-semibold resize-none placeholder:text-ink2/40 py-1 pr-4"
+              className="w-full bg-transparent outline-none text-[28px] font-bold resize-none placeholder:text-ink2/40 py-2 pr-4 mb-4"
             />
-          )
-        }
-        if (b.type === 'todo') {
-          return (
-            <div key={b.key} className="flex items-start gap-2 p-2 rounded border border-sep/50 bg-fill/50">
-              <Checkbox checked={b.checked} onToggle={() => toggleTodo(b.key)} />
-              <span className={`text-[16px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}>
-                {b.text}
-              </span>
-            </div>
-          )
-        }
-        return (
-          <div key={b.key} className="flex-1 rounded-md p-2 bg-fill text-sm text-ink whitespace-pre-wrap break-words">
-            {b.text}
-          </div>
-        )
-      })}
-
-      {/* Action buttons */}
-      <div className="flex justify-end gap-2 mt-4 pt-2 border-t border-sep">
-        <button
-          type="button"
-          onClick={() => store.togglePin(note.id)}
-          className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
-        >
-          Закрепить/Раззакрепить
-        </button>
-        <button
-          type="button"
-          onClick={() => store.trashNote(note.id)}
-          className="flex h-10 w-24 items-center justify-center rounded-xl bg-card text-coral transition-opacity active:opacity-40"
-        >
-          В корзину
-        </button>
-      </div>
+            {blocks.map((b) => {
+              if (b.type === 'todo') {
+                return (
+                  <div
+                    key={b.key}
+                    className="flex items-start gap-2 p-2 rounded border border-sep/50 bg-fill/50 mb-2"
+                  >
+                    <Checkbox checked={b.checked} onToggle={toggleTodo(b.key)} />
+                    <input
+                      ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}
+                      type="text"
+                      value={b.text}
+                      onChange={(e) => setBlockText(b.key, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); onTodoEnter(b) }
+                        else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onTodoEmptyBackspace(b) }
+                      }}
+                      className={`flex-1 bg-transparent outline-none text-[16px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
+                    />
+                  </div>
+                )
+              }
+              return (
+                <div
+                  key={b.key}
+                  className="flex-1 rounded-md p-2 bg-fill text-sm text-ink whitespace-pre-wrap break-words mb-2"
+                >
+                  <input
+                    ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}
+                    type="text"
+                    value={b.text}
+                    onChange={(e) => setBlockText(b.key, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); onParaEnter(b) }
+                      else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onParaEmptyBackspace(b) }
+                    }}
+                    className="w-full bg-transparent outline-none text-[16px] text-ink break-words"
+                  />
+                </div>
+              )
+            })}
+          </>
+        ) : (
+          <p className="text-[16px] text-center text-ink2">Выберите заметку для редактирования</p>
+        )}
+      </section>
     </div>
   )
 }

@@ -173,3 +173,101 @@ export function AuthScreen() {
     </div>
   )
 }
+
+/** Экран ввода нового пароля при переходе по ссылке из письма восстановления (PASSWORD_RECOVERY). */
+export function RecoveryScreen() {
+  const { changePassword, clearRecovery, signOut } = useAuth()
+  const [password, setPassword] = useState('')
+  const [password2, setPassword2] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [done, setDone] = useState(false)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy) return
+    setError(null)
+    if (password.length < 6) { setError('Пароль слишком короткий (минимум 6 символов)'); return }
+    if (password !== password2) { setError('Пароли не совпадают'); return }
+    setBusy(true)
+    try {
+      await changePassword(password)
+      clearRecovery()
+      setDone(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось установить пароль')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="no-scrollbar h-full overflow-y-auto bg-bg pb-safe pl-safe pr-safe pt-safe">
+      <div className="mx-auto flex min-h-full w-full max-w-sm flex-col justify-center px-6 py-10">
+        <div className="mb-8 flex flex-col items-center text-center">
+          <img
+            src="./logo.png"
+            alt="JustNotes"
+            width={128}
+            height={128}
+            className="h-32 w-32 rounded-[28px] shadow-lg shadow-black/10"
+          />
+          <h1 className="mt-6 text-[32px] font-bold tracking-tight">JustNotes</h1>
+          <p className="mt-1 text-[15px] text-ink2">Восстановление пароля</p>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4">
+          <div className="overflow-hidden rounded-xl bg-card">
+            <label className="relative block">
+              <Lock size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink2" />
+              <input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Новый пароль"
+                className="h-12 w-full bg-transparent pl-11 pr-4 text-[17px] outline-none placeholder:text-ink2/60"
+              />
+            </label>
+            <div className="ml-4 border-t border-sep" />
+            <label className="relative block">
+              <Lock size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink2" />
+              <input
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={password2}
+                onChange={(e) => setPassword2(e.target.value)}
+                placeholder="Повторите пароль"
+                className="h-12 w-full bg-transparent pl-11 pr-4 text-[17px] outline-none placeholder:text-ink2/60"
+              />
+            </label>
+          </div>
+
+          {error && <p className="px-1 text-center text-[14px] text-coral">{error}</p>}
+          {done && <p className="px-1 text-center text-[14px] text-ink2">Пароль обновлён. Войдите в приложение.</p>}
+
+          <button
+            type="submit"
+            disabled={busy || done}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-[17px] font-semibold text-on-accent transition-opacity active:opacity-70 disabled:opacity-60"
+          >
+            {busy && <Loader2 size={18} className="animate-spin" />}
+            {done ? 'Готово' : 'Установить пароль'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="block w-full text-center text-[14px] text-ink2 underline underline-offset-4"
+          >
+            Назад к входу
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}
