@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, Check, Copy, ListChecks, Pin, Share2, Trash2 } from 'lucide-react'
+import { ChevronLeft, Check, Copy, ListChecks, Pin, Share2, FileX } from 'lucide-react'
 import { Checkbox } from '../components/Checkbox'
-import { makeBlock, parseContent, serializeBody, type Block } from '../lib/blocks'
+import { makeBlock, parseContent, serializeBody, type Block, type BlockStyle } from '../lib/blocks'
 import { formatFullDate } from '../lib/format'
 import type { Note } from '../lib/types'
 import type { NotesStore } from '../lib/store'
@@ -19,6 +19,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   const [title, setTitle] = useState('')
   const [blocks, setBlocks] = useState<Block[]>([makeBlock('p', '')])
   const [copied, setCopied] = useState(false)
+  const [showAaMenu, setShowAaMenu] = useState(false)
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const titleRef = useRef('')
@@ -62,6 +63,20 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   const toggleTodo = (key: string) => {
     const next = blocksRef.current.map((b) => (b.key === key ? { ...b, checked: !b.checked } : b))
     setBlocks(next)
+    scheduleSave()
+  }
+
+  const applyStyle = (style: BlockStyle) => {
+    if (!note) return
+    const el = document.activeElement as HTMLElement | null
+    let targetKey: string | null = null
+    if (el && el.dataset.blockKey) targetKey = el.dataset.blockKey
+    const next = blocksRef.current.map((b) =>
+      targetKey && b.key === targetKey ? { ...b, style } : b
+    )
+    setBlocks(next)
+    blocksRef.current = next
+    setShowAaMenu(false)
     scheduleSave()
   }
 
@@ -229,6 +244,47 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           >
             <ListChecks size={20} />
           </button>
+          <button
+            type="button"
+            onClick={() => setShowAaMenu((v) => !v)}
+            title="Стиль текста"
+            aria-label="Стиль текста"
+            className="flex h-10 items-center gap-2 rounded-lg px-2 text-[15px] text-coral active:bg-fill"
+          >
+            Aa
+          </button>
+          {showAaMenu && (
+            <div className="absolute right-0 top-12 z-50 w-40 rounded-xl border border-sep bg-card shadow-lg p-1 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => applyStyle('Title')}
+                className="flex w-full items-center gap-3 px-3 py-2 text-[14px] text-ink hover:bg-fill/50 transition-colors"
+              >
+                Title
+              </button>
+              <button
+                type="button"
+                onClick={() => applyStyle('Heading')}
+                className="flex w-full items-center gap-3 px-3 py-2 text-[14px] font-semibold text-ink hover:bg-fill/50 transition-colors"
+              >
+                Heading
+              </button>
+              <button
+                type="button"
+                onClick={() => applyStyle('Body')}
+                className="flex w-full items-center gap-3 px-3 py-2 text-[14px] text-ink hover:bg-fill/50 transition-colors"
+              >
+                Body
+              </button>
+              <button
+                type="button"
+                onClick={() => applyStyle('Monospaced')}
+                className="flex w-full items-center gap-3 px-3 py-2 text-[14px] font-mono text-ink hover:bg-fill/50 transition-colors"
+              >
+                Monospaced
+              </button>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -243,11 +299,11 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           <button
             type="button"
             onClick={trashIt}
-            title="В корзину"
-            aria-label="В корзину"
+            title="Удалить заметку"
+            aria-label="Удалить заметку"
             className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-coral transition-opacity active:opacity-40"
           >
-            <Trash2 size={20} />
+            <FileX size={20} />
           </button>
           <button
             type="button"
@@ -306,6 +362,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                         if (e.key === 'Enter') { e.preventDefault(); onTodoEnter(b) }
                         else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onTodoEmptyBackspace(b) }
                       }}
+                      data-block-key={b.key}
                       className={`flex-1 bg-transparent outline-none text-[16px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
                     />
                   </div>
@@ -325,6 +382,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                       if (e.key === 'Enter') { e.preventDefault(); onParaEnter(b) }
                       else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onParaEmptyBackspace(b) }
                     }}
+                    data-block-key={b.key}
                     className="w-full bg-transparent outline-none text-[16px] text-ink break-words"
                   />
                 </div>

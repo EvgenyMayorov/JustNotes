@@ -338,7 +338,7 @@ export function useNotesStore(userId: string | null) {
         const notes = d.notes.map((n) => {
           if (n.folderId !== id) return n
           touched.push(n.id)
-          return { ...n, folderId: null, updatedAt: now }
+          return { ...n, folderId: null, deletedAt: now, updatedAt: now }
         })
         return {
           ...d,

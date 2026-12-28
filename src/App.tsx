@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Folder as FolderIcon, Menu, SquarePen, Trash2 } from 'lucide-react'
+import { Folder as FolderIcon, FolderMinus, Menu, SquarePen, Trash2 } from 'lucide-react'
 import { getRemoteVersion, isNewer, isStandalone } from './lib/versionCheck'
 import { APP_VERSION } from './lib/version'
 import { Toolbar } from './components/Toolbar'
@@ -234,7 +234,6 @@ function Shell() {
         onAllNotes={() => setSelectedFolder('all')}
         onNewFolder={() => setNewFolderOpen(true)}
         onNewNote={newNote}
-        onTrash={() => setSelectedFolder('trash')}
         onSync={() => void store.forceSync()}
         syncing={store.status === 'syncing'}
         onSettings={() => setSettingsOpen(true)}
@@ -358,41 +357,57 @@ function SidebarNav({
         <span className="text-[19px] font-bold tracking-tight">JustNotes</span>
       </div>
 
-      <nav className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-2 py-2">
+      <nav className="no-scrollbar flex flex-col min-h-0 overflow-x-hidden px-2 py-2">
         <div className="flex items-center justify-between px-2 pb-1 pt-4">
           <span className="text-[12px] font-semibold uppercase tracking-wide text-ink2">Папки</span>
         </div>
-        <button
-          type="button"
-          onClick={() => onOpenFolder('all')}
-          className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
-            selectedFolder === 'all' ? 'bg-fill font-medium text-ink' : 'text-ink'
-          }`}
-        >
-          <span className="text-accent"><FolderIcon size={19} /></span>
-          <span className="min-w-0 flex-1 truncate text-[15px]">Все заметки</span>
-          {counts.all !== undefined && <span className="text-[13px] text-ink2">{counts.all}</span>}
-        </button>
-        {sortedFolders.map((f) => (
-          <SidebarItem
-            key={f.id}
-            icon={<FolderIcon size={19} />}
-            label={f.name}
-            count={counts.byFolder.get(f.id) ?? 0}
-            active={selectedFolder === f.id}
-            onClick={() => onOpenFolder(f.id)}
-            onDelete={async () => {
-              const confirmText = `Удалить папку "${f.name}"?\nЗаметки из неё останутся во «Всех заметках» (без папки).`
-              if (window.confirm(confirmText)) {
-                await store.deleteFolder(f.id)
-                onOpenFolder('all')
-              }
-            }}
-          />
-        ))}
-        {sortedFolders.length === 0 && (
-          <p className="px-2 pb-2 text-[12px] text-ink2">Папок пока нет</p>
-        )}
+        <div className="flex-1 overflow-y-auto px-2 py-2 space-y-2">
+          <button
+            type="button"
+            onClick={() => onOpenFolder('all')}
+            className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
+              selectedFolder === 'all' ? 'bg-fill font-medium text-ink' : 'text-ink'
+            }`}
+          >
+            <span className="text-accent"><FolderIcon size={19} /></span>
+            <span className="min-w-0 flex-1 truncate text-[15px]">Все заметки</span>
+            {counts.all !== undefined && <span className="text-[13px] text-ink2">{counts.all}</span>}
+          </button>
+          {sortedFolders.map((f) => (
+            <SidebarItem
+              key={f.id}
+              icon={<FolderIcon size={19} />}
+              label={f.name}
+              count={counts.byFolder.get(f.id) ?? 0}
+              active={selectedFolder === f.id}
+              onClick={() => onOpenFolder(f.id)}
+              onDelete={async () => {
+                const confirmText = `Удалить папку "${f.name}"?
+Заметки из неё останутся во «Всех заметках» (без папки).`
+                if (window.confirm(confirmText)) {
+                  await store.deleteFolder(f.id)
+                  onOpenFolder('all')
+                }
+              }}
+            />
+          ))}
+          {sortedFolders.length === 0 && (
+            <p className="px-2 pb-2 text-[12px] text-ink2">Папок пока нет</p>
+          )}
+        </div>
+        <div className="mt-2 px-2 pt-2 border-t border-sep">
+          <button
+            type="button"
+            onClick={() => onOpenFolder('trash')}
+            className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
+              selectedFolder === 'trash' ? 'bg-fill font-medium text-ink' : 'text-ink'
+            }`}
+          >
+            <span className="text-accent"><Trash2 size={19} /></span>
+            <span className="min-w-0 flex-1 truncate text-[15px]">Корзина</span>
+            {counts.trash !== undefined && <span className="text-[13px] text-ink2">{counts.trash}</span>}
+          </button>
+        </div>
       </nav>
 
     </div>
@@ -432,7 +447,7 @@ function SidebarItem({
           className={`flex h-8 w-8 items-center justify-center rounded-lg bg-coral text-[12px] font-medium text-white transition-colors active:opacity-70 ml-2`}
           title="Удалить папку"
         >
-          <Trash2 size={16} />
+          <FolderMinus size={16} />
         </button>
       )}
     </button>

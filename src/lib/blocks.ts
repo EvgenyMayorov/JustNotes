@@ -1,10 +1,13 @@
 export type BlockType = 'p' | 'todo'
+export type BlockStyle = 'Title' | 'Heading' | 'Body' | 'Monospaced'
 
 export interface Block {
   key: string
   type: BlockType
   text: string
   checked: boolean
+  /** Стиль строки: Title / Heading / Body / Monospaced (сохраняется в контенте). */
+  style?: BlockStyle
 }
 
 let counter = 0
@@ -27,11 +30,14 @@ export function parseContent(title: string, content: string): Block[] {
     for (const line of content.split('\n')) {
       const m = TODO_RE.exec(line)
       if (m) {
-        blocks.push(makeBlock('todo', m[2], m[1] === 'x'))
+        const { text, style } = detectStyle(m[2])
+        blocks.push({ ...makeBlock('todo', text, m[1] === 'x'), style })
       } else if (line.startsWith('\\') && NEEDS_ESCAPE_RE.test(line.slice(1))) {
-        blocks.push(makeBlock('p', line.slice(1)))
+        const { text, style } = detectStyle(line.slice(1))
+        blocks.push({ ...makeBlock('p', text), style })
       } else {
-        blocks.push(makeBlock('p', line))
+        const { text, style } = detectStyle(line)
+        blocks.push({ ...makeBlock('p', text), style })
       }
     }
   }
@@ -52,10 +58,23 @@ export function serializeBody(blocks: Block[]): string {
   }
   return body
     .map((b) => {
-      if (b.type === 'todo') return `- [${b.checked ? 'x' : ' '}] ${b.text}`
-      return NEEDS_ESCAPE_RE.test(b.text) ? `\\${b.text}` : b.text
+      if (b.type === 'todo') return `- [${b.checked ? 'x' : ' '}] ${stylePrefix(b.style)}${b.text}`
+      return stylePrefix(b.style) + (NEEDS_ESCAPE_RE.test(b.text) ? `\\${b.text}` : b.text)
     })
     .join('\n')
+}
+
+
+function stylePrefix(style?: BlockStyle): string {
+  if (style === 'Heading') return 'H '
+  if (style === 'Monospaced') return 'M '
+  return ''
+}
+
+function detectStyle(text: string): { text: string; style?: BlockStyle } {
+  if (text.startsWith('H ')) return { text: text.slice(2), style: 'Heading' }
+  if (text.startsWith('M ')) return { text: text.slice(2), style: 'Monospaced' }
+  return { text, style: 'Body' }
 }
 
 export function isBlocksEmpty(blocks: Block[]): boolean {

@@ -1,5 +1,5 @@
 import { FC } from 'react'
-import { PanelLeft, Files, FolderPlus, SquarePen, Trash2, RefreshCw, Settings, Search, X } from 'lucide-react'
+import { PanelLeft, Files, FolderPlus, SquarePen, RefreshCw, Settings, Search, X } from 'lucide-react'
 
 interface ToolbarProps {
   sidebarOpen: boolean
@@ -7,7 +7,6 @@ interface ToolbarProps {
   onAllNotes: () => void
   onNewFolder: () => void
   onNewNote: () => void
-  onTrash: () => void
   onSync: () => void
   syncing: boolean
   onSettings: () => void
@@ -21,7 +20,6 @@ export const Toolbar: FC<ToolbarProps> = ({
   onAllNotes,
   onNewFolder,
   onNewNote,
-  onTrash,
   onSync,
   syncing,
   onSettings,
@@ -63,14 +61,6 @@ export const Toolbar: FC<ToolbarProps> = ({
             title="Новая заметка"
           >
             <SquarePen size={18} className="text-on-accent" />
-          </button>
-          <button
-            type="button"
-            onClick={onTrash}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg px-1.5 text-coral transition-colors active:bg-fill`}
-            title="Недавно удалённые"
-          >
-            <Trash2 size={18} className="text-ink" />
           </button>
           <button
             type="button"

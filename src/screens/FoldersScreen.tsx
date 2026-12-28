@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ChevronRight, Folder as FolderIcon, FolderPlus, Settings, SquarePen, Trash2 } from 'lucide-react'
+import { ChevronRight, Folder as FolderIcon, FolderMinus, FolderPlus, Settings, SquarePen, Trash2 } from 'lucide-react'
 import { BottomBar, NavButton, Screen } from '../components/Nav'
 import { ActionSheet, TextPromptModal } from '../components/Sheets'
 import { useLongPress } from '../lib/useLongPress'
@@ -48,7 +48,7 @@ function Row({
           className="flex w-11 shrink-0 items-center justify-center text-ink2"
           title="Удалить папку"
         >
-          <Trash2 size={18} />
+          <FolderMinus size={18} />
         </span>
       )}
     </button>
@@ -155,7 +155,7 @@ export function FoldersScreen({
       <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
         <Row
           icon={<Trash2 size={22} />}
-          label="Недавно удалённые"
+          label="Корзина"
           count={counts.trash}
           onClick={() => onOpenFolder('trash')}
         />
@@ -179,7 +179,7 @@ export function FoldersScreen({
             {
               label: 'Удалить папку',
               destructive: true,
-              icon: <Trash2 size={20} />,
+              icon: <FolderMinus size={20} />,
               onSelect: async () => {
                 const confirmText = `Удалить папку "${menu.name}"?\nЗаметки из неё останутся во «Всех заметках» (без папки).`
                 if (window.confirm(confirmText)) {
