@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronLeft, Check, Copy, ListChecks, Pin, Share2, FileX } from 'lucide-react'
 import { Checkbox } from '../components/Checkbox'
 import { makeBlock, parseContent, serializeBody, type Block, type BlockStyle } from '../lib/blocks'
+import { getLineSpacingPreset, LINE_SPACING_PRESETS, useLineSpacing } from '../lib/lineSpacing'
 import { formatFullDate } from '../lib/format'
 import type { Note } from '../lib/types'
 import type { NotesStore } from '../lib/store'
@@ -20,6 +21,9 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   const [blocks, setBlocks] = useState<Block[]>([makeBlock('p', '')])
   const [copied, setCopied] = useState(false)
   const [showAaMenu, setShowAaMenu] = useState(false)
+  // Межстрочный интервал выбран в меню «Aa» или в настройках; сохраняется в localStorage
+  const [lineSpacing, setLineSpacing] = useLineSpacing()
+  const spacing = getLineSpacingPreset(lineSpacing)
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const titleRef = useRef('')
@@ -283,6 +287,25 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
               >
                 Monospaced
               </button>
+              <div className="mt-1 border-t border-sep pt-1">
+                <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink2">Межстрочный интервал</div>
+                {LINE_SPACING_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setLineSpacing(p.id)
+                      setShowAaMenu(false)
+                    }}
+                    className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-[14px] transition-colors hover:bg-fill/50 ${
+                      lineSpacing === p.id ? 'font-semibold text-accent' : 'text-ink'
+                    }`}
+                  >
+                    {p.label}
+                    {lineSpacing === p.id && <Check size={16} />}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -334,7 +357,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
         </div>
       )}
 
-      <section className="flex-1 overflow-y-auto p-4 pt-1 notebook-grid">
+      <section className="flex-1 overflow-y-auto p-2 pb-2 notebook-grid">
         {note ? (
           <>
             <input
@@ -343,14 +366,15 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
               value={title}
               onChange={onTitleChange}
               placeholder="Заголовок"
-              className="w-full bg-transparent outline-none text-[28px] font-bold leading-[36px] resize-none placeholder:text-ink2/40 pt-0 pb-1 pr-4 mb-4"
+              className="w-full bg-transparent outline-none text-[28px] font-bold leading-[36px] resize-none placeholder:text-ink2/40 pt-0 mb-3"
             />
             {blocks.map((b) => {
               if (b.type === 'todo') {
                 return (
                   <div
                     key={b.key}
-                    className="flex items-start gap-2 p-2 rounded bg-transparent mb-2"
+                    className="flex items-start gap-2 rounded bg-transparent"
+                    style={{ marginBottom: spacing.gap }}
                   >
                     <Checkbox checked={b.checked} onToggle={() => toggleTodo(b.key)} />
                     <input
@@ -363,7 +387,8 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                         else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onTodoEmptyBackspace(b) }
                       }}
                       data-block-key={b.key}
-                      className={`flex-1 bg-transparent outline-none text-[16px] leading-[30px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
+                      className={`flex-1 bg-transparent outline-none text-[16px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
+                      style={{ lineHeight: spacing.lineHeight }}
                     />
                   </div>
                 )
@@ -371,7 +396,8 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
               return (
                 <div
                   key={b.key}
-                  className="flex-1 rounded-md p-2 bg-transparent text-sm text-ink whitespace-pre-wrap break-words mb-2"
+                  className="flex-1 rounded-md bg-transparent text-sm text-ink whitespace-pre-wrap break-words"
+                  style={{ marginBottom: spacing.gap }}
                 >
                   <input
                     ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}
@@ -383,7 +409,8 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                       else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onParaEmptyBackspace(b) }
                     }}
                     data-block-key={b.key}
-                    className="w-full bg-transparent outline-none text-[16px] leading-[30px] text-ink break-words"
+                    className="w-full bg-transparent outline-none text-[16px] text-ink break-words"
+                    style={{ lineHeight: spacing.lineHeight }}
                   />
                 </div>
               )
