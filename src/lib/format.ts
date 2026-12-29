@@ -47,14 +47,32 @@ export function formatFullDate(iso: string): string {
   return `${longFmt.format(d)} в ${timeFmt.format(d)}`
 }
 
-/** Краткое превью текста заметки: первая непустая строка без маркеров списка. */
-export function noteSnippet(content: string): string {
+/** Краткое превью текста заметки: первая непустая строка без маркеров списка.
+ * Если первая непустая строка совпадает с заголовком (title), она пропускается,
+ * показывается следующая строка; если после заголовка есть ещё строки, к первой
+ * добавляется "...". Если после заголовка нет текста — возвращается пустая строка. */
+export function noteSnippet(content: string, title?: string): string {
+  const lines: string[] = []
   for (const raw of content.split('\n')) {
     const line = raw
       .replace(/^- \[[ x]\] ?/, '')
       .replace(/^\\(?=- \[[ x]\]|\\)/, '')
       .trim()
-    if (line) return line
+    if (line) lines.push(line)
   }
-  return ''
+  // Пропускаем первую непустую строку, если она совпадает с заголовком
+  let start = 0
+  if (title !== undefined && lines.length > 0 && lines[0] === title) {
+    start = 1
+  }
+  const rest = lines.slice(start)
+  // Если после заголовка нет текста — возвращаем пустую строку
+  if (rest.length === 0) {
+    return ''
+  }
+  // Если после первой строки есть ещё строки, добавляем "..."
+  if (rest.length > 1) {
+    return rest[0] + '...'
+  }
+  return rest[0]
 }

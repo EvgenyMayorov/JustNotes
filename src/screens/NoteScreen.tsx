@@ -334,7 +334,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
         </div>
       )}
 
-      <section className="flex-1 overflow-y-auto p-4">
+      <section className="flex-1 overflow-y-auto p-4 pt-1 notebook-grid">
         {note ? (
           <>
             <input
@@ -343,7 +343,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
               value={title}
               onChange={onTitleChange}
               placeholder="Заголовок"
-              className="w-full bg-transparent outline-none text-[28px] font-bold resize-none placeholder:text-ink2/40 py-2 pr-4 mb-4"
+              className="w-full bg-transparent outline-none text-[28px] font-bold leading-[36px] resize-none placeholder:text-ink2/40 pt-0 pb-1 pr-4 mb-4"
             />
             {blocks.map((b) => {
               if (b.type === 'todo') {
@@ -363,7 +363,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                         else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onTodoEmptyBackspace(b) }
                       }}
                       data-block-key={b.key}
-                      className={`flex-1 bg-transparent outline-none text-[16px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
+                      className={`flex-1 bg-transparent outline-none text-[16px] leading-[30px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
                     />
                   </div>
                 )
@@ -383,7 +383,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                       else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onParaEmptyBackspace(b) }
                     }}
                     data-block-key={b.key}
-                    className="w-full bg-transparent outline-none text-[16px] text-ink break-words"
+                    className="w-full bg-transparent outline-none text-[16px] leading-[30px] text-ink break-words"
                   />
                 </div>
               )

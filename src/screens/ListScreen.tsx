@@ -16,20 +16,6 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever }: Ca
 
   return (
     <div className="bg-white rounded-xl border border-black/5 px-4 py-3 space-y-2">
-      <div className="flex items-start gap-3">
-        {isPinned && <span className="mt-0.5 text-accent" aria-label="Закреплённая">★</span>}
-        <div className="min-w-0 flex-1">
-          <span
-            className={`block truncate text-[16px] ${isPinned ? 'font-semibold' : 'font-medium'} ${isSelected ? 'text-accent' : 'text-ink'}`}
-          >
-            {note.title || '(без названия)'}
-          </span>
-          {note.content ? (
-            <span className="mt-0.5 block truncate text-[13px] text-ink2">{noteSnippet(note.content)}</span>
-          ) : null}
-        </div>
-        <span className="shrink-0 text-[12px] text-ink2">{formatListDate(note.updatedAt)}</span>
-      </div>
       <button
         type="button"
         onClick={() => onSelectNote(note.id)}
@@ -40,12 +26,14 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever }: Ca
         <div className="flex items-start gap-2">
           {isPinned && <span className="mt-0.5 text-accent" aria-label="Закреплённая">★</span>}
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[16px] font-medium text-ink">
+            <span
+              className={`block truncate text-[16px] ${isPinned ? 'font-semibold' : 'font-medium'} ${isSelected ? 'text-accent' : 'text-ink'}`}
+            >
               {note.title || '(без названия)'}
             </span>
-            {note.content ? (
-              <span className="mt-0.5 block truncate text-[13px] text-ink2">{noteSnippet(note.content)}</span>
-            ) : null}
+            <span className="mt-0.5 block truncate text-[13px] text-ink2">
+              {noteSnippet(note.content, note.title) || 'Нет дополнительного текста'}
+            </span>
           </span>
           <span className="shrink-0 text-[12px] text-ink2">{formatListDate(note.updatedAt)}</span>
         </div>
@@ -74,9 +62,7 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever }: Ca
       )}
     </div>
   )
-}
-
-export function ListScreen({
+}export function ListScreen({
   notes,
   selectedId,
   onSelectNote,

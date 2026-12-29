@@ -159,6 +159,16 @@ textarea {
   }
 }
 
+/* Тетрадный фон редактора заметок: мелкая клетка, фон прокручивается с текстом */
+.notebook-grid {
+  background-color: rgb(var(--bg));
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.045) 1px, transparent 1px);
+  background-size: 6px 6px;
+  background-attachment: local;
+}
+
 /* Вертикальные разделители колонок (Apple Notes style) */
 .col-resize {
   flex: 0 0 auto;
