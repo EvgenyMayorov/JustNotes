@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Folder as FolderIcon, FolderMinus, Menu, SquarePen, Trash2 } from 'lucide-react'
+import { Folder as FolderIcon, FolderMinus, Menu, Settings, SquarePen, Trash2 } from 'lucide-react'
 import { getRemoteVersion, isNewer, isStandalone } from './lib/versionCheck'
 import { APP_VERSION } from './lib/version'
 import { Toolbar } from './components/Toolbar'
@@ -171,20 +171,29 @@ function Shell() {
   if (bp === 'mobile') {
     if (screen === 'folders') {
       return (
-        <FoldersScreen
-          store={store}
-          onOpenFolder={openFolder}
-          onNewNote={newNote}
-          onSettings={() => setSettingsOpen(true)}
-        />
+        <>
+          <FoldersScreen
+            store={store}
+            onOpenFolder={openFolder}
+            onNewNote={newNote}
+            onSettings={() => setSettingsOpen(true)}
+          />
+          {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
+        </>
       )
     }
     if (screen === 'list') {
       return (
-        <Screen
-          title={folderName}
-          left={<BackButton label="Папки" onClick={() => setScreen('folders')} />}
-          right={<NavButton onClick={newNote} label="Новая заметка"><SquarePen size={22} /></NavButton>}
+        <>
+          <Screen
+            title={folderName}
+            left={<BackButton label="Папки" onClick={() => setScreen('folders')} />}
+          right={
+            <>
+              <NavButton onClick={newNote} label="Новая заметка"><SquarePen size={22} /></NavButton>
+              <NavButton onClick={() => setSettingsOpen(true)} label="Настройки"><Settings size={22} /></NavButton>
+            </>
+          }
           bottom={
             <BottomBar>
               <span className="flex-1 text-[13px] text-ink2">
@@ -202,7 +211,9 @@ function Shell() {
           }
         >
           <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} />
-        </Screen>
+          </Screen>
+          {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
+        </>
       )
     }
     return (
@@ -213,6 +224,7 @@ function Shell() {
           autoFocus={selectedNoteId === autoFocusId}
           onBack={() => setScreen('list')}
         />
+        {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
       </div>
     )
   }

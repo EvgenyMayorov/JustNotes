@@ -29,11 +29,11 @@ export const Toolbar: FC<ToolbarProps> = ({
   return (
     <header className="fixed top-0 left-0 right-0 z-20 h-12 border-b border-sep bg-bg/90 backdrop-blur-xl pt-safe">
       <div className="flex h-12 items-center gap-2 px-2 max-w-7xl mx-auto">
-        <div className="flex items-center gap-1.5">
+        <div className="relative z-20 flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg px-1 transition-colors active:bg-fill ${sidebarOpen ? 'bg-fill' : 'text-ink2'}`}
+            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1 transition-colors active:bg-fill ${sidebarOpen ? 'bg-fill' : 'text-ink2'}`}
             title="Скрыть/показать панель папок"
           >
             <PanelLeft size={18} />
@@ -41,7 +41,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onAllNotes}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
+            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
             title="Все заметки"
           >
             <Files size={18} className="text-ink" />
@@ -49,7 +49,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onNewFolder}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
+            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
             title="Новая папка"
           >
             <FolderPlus size={18} className="text-ink" />
@@ -57,7 +57,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onNewNote}
-            className={`flex h-9 w-9 items-center justify-center rounded-full bg-[#F59E0B] transition-transform active:scale-90`}
+            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-full bg-[#F59E0B] transition-transform active:scale-90`}
             title="Новая заметка"
           >
             <SquarePen size={18} className="text-on-accent" />
@@ -65,7 +65,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onSync}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg px-1.5 transition-colors active:bg-fill ${syncing ? 'animate-spin' : ''}`}
+            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 transition-colors active:bg-fill ${syncing ? 'animate-spin' : ''}`}
             title="Синхронизация"
           >
             <RefreshCw size={18} className="text-ink" />
@@ -73,7 +73,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onSettings}
-            className={`flex h-9 w-9 items-center justify-center rounded-lg px-1.5 text-ink2 transition-colors active:bg-fill`}
+            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-ink2 transition-colors active:bg-fill`}
             title="Настройки"
           >
             <Settings size={18} className="text-ink2" />
