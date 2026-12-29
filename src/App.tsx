@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Folder as FolderIcon, FolderMinus, Menu, Settings, SquarePen, Trash2 } from 'lucide-react'
+import { Ellipsis, Folder as FolderIcon, Menu, Settings, SquarePen, Trash2 } from 'lucide-react'
 import { getRemoteVersion, isNewer, isStandalone } from './lib/versionCheck'
 import { APP_VERSION } from './lib/version'
 import { Toolbar } from './components/Toolbar'
 import { UpdateVersionModal } from './components/UpdateVersionModal'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { TextPromptModal } from './components/Sheets'
+import { FolderMenu, anchorFromElement, type MenuAnchor } from './components/FolderMenu'
+import { useSortMode, type SortMode } from './lib/sort'
 import { useAuth } from './lib/auth'
 import { useNotesStore, type NotesStore } from './lib/store'
 import { useBreakpoint } from './lib/useBreakpoint'
@@ -63,6 +65,7 @@ function Shell() {
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [newFolderOpen, setNewFolderOpen] = useState(false)
+  const [sortMode, setSortMode] = useSortMode()
 
   // Ширины колонок: сайдбар папок и список заметок (десктоп), сохраняются в localStorage
   const [sidebarWidth, setSidebarWidth] = useState(() => readStoredWidth('justnotes:sidebarWidth', SIDEBAR_MIN, SIDEBAR_MAX, SIDEBAR_DEFAULT))
@@ -177,6 +180,8 @@ function Shell() {
             onOpenFolder={openFolder}
             onNewNote={newNote}
             onSettings={() => setSettingsOpen(true)}
+            sort={sortMode}
+            onSort={setSortMode}
           />
           {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
         </>
@@ -210,7 +215,7 @@ function Shell() {
             </BottomBar>
           }
         >
-          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} />
+          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} />
           </Screen>
           {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
         </>
@@ -235,6 +240,9 @@ function Shell() {
       store={store}
       selectedFolder={selectedFolder}
       onOpenFolder={openFolder}
+      sort={sortMode}
+      onSort={setSortMode}
+      onNewFolder={() => setNewFolderOpen(true)}
     />
   )
 
@@ -313,7 +321,7 @@ function Shell() {
           </NavButton>
         </div>
         <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
-          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} />
+          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} />
         </div>
       </section>
       <div
@@ -337,11 +345,36 @@ function SidebarNav({
   store,
   selectedFolder,
   onOpenFolder,
+  sort,
+  onSort,
+  onNewFolder,
 }: {
   store: NotesStore
   selectedFolder: FolderRef
   onOpenFolder: (f: FolderRef) => void
+  sort?: SortMode
+  onSort?: (mode: SortMode) => void
+  onNewFolder: () => void
 }) {
+  const [menu, setMenu] = useState<{ folderId: string; anchor: MenuAnchor } | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+
+  const commitRename = () => {
+    if (!renamingId) return
+    const name = renameValue.trim()
+    if (name) store.renameFolder(renamingId, name)
+    setRenamingId(null)
+  }
+
+  const deleteFolder = async (folderId: string) => {
+    const folder = store.folders.find((f) => f.id === folderId)
+    if (!folder) return
+    if (!window.confirm(`Удалить папку «${folder.name}»?\nЗаметки из неё будут перемещены в «Корзину»`)) return
+    await store.deleteFolder(folderId)
+    if (selectedFolder === folderId) onOpenFolder('all')
+  }
+
   const counts = useMemo(() => {
     let all = 0
     let trash = 0
@@ -393,14 +426,12 @@ function SidebarNav({
               count={counts.byFolder.get(f.id) ?? 0}
               active={selectedFolder === f.id}
               onClick={() => onOpenFolder(f.id)}
-              onDelete={async () => {
-                const confirmText = `Удалить папку "${f.name}"?
-Заметки из неё останутся во «Всех заметках» (без папки).`
-                if (window.confirm(confirmText)) {
-                  await store.deleteFolder(f.id)
-                  onOpenFolder('all')
-                }
-              }}
+              onMenu={(anchor) => setMenu({ folderId: f.id, anchor })}
+              renaming={renamingId === f.id}
+              value={renameValue}
+              onRenameChange={setRenameValue}
+              onRenameCommit={commitRename}
+              onRenameCancel={() => setRenamingId(null)}
             />
           ))}
           {sortedFolders.length === 0 && (
@@ -420,6 +451,26 @@ function SidebarNav({
             {counts.trash !== undefined && <span className="text-[13px] text-ink2">{counts.trash}</span>}
           </button>
         </div>
+          {menu && (
+            <FolderMenu
+              anchor={menu.anchor}
+              folderId={menu.folderId}
+              folderName={store.folders.find((f) => f.id === menu.folderId)?.name ?? ''}
+              sort={sort}
+              onSort={onSort}
+              onRename={(id) => {
+                setMenu(null)
+                setRenamingId(id)
+                setRenameValue(store.folders.find((f) => f.id === id)?.name ?? '')
+              }}
+              onDelete={() => {
+                setMenu(null)
+                void deleteFolder(menu.folderId)
+              }}
+              onNewFolder={onNewFolder}
+              onClose={() => setMenu(null)}
+            />
+          )}
       </nav>
 
     </div>
@@ -432,36 +483,74 @@ function SidebarItem({
   count,
   active,
   onClick,
-  onDelete,
+  onMenu,
+  renaming = false,
+  value = '',
+  onRenameChange,
+  onRenameCommit,
+  onRenameCancel,
 }: {
   icon: React.ReactNode
   label: string
   count?: number
   active?: boolean
   onClick: () => void
-  onDelete?: () => void
+  onMenu?: (anchor: MenuAnchor) => void
+  renaming?: boolean
+  value?: string
+  onRenameChange?: (value: string) => void
+  onRenameCommit?: () => void
+  onRenameCancel?: () => void
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
-        active ? 'bg-fill font-medium text-ink' : 'text-ink'
-      }`}
+    <div
+      className={`folder-row group flex h-10 w-full items-center gap-1 rounded-lg pr-1 transition-colors ${
+        active && !renaming ? 'bg-fill' : ''
+      } ${renaming ? 'bg-fill' : ''}`}
     >
-      <span className="text-accent">{icon}</span>
-      <span className="min-w-0 flex-1 truncate text-[15px]">{label}</span>
-      {count !== undefined && <span className="text-[13px] text-ink2">{count}</span>}
-      {onDelete && (
+      <span className="flex w-8 shrink-0 items-center text-accent">{icon}</span>
+      {renaming ? (
+        <input
+          autoFocus
+          value={value}
+          onChange={(e) => onRenameChange?.(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onBlur={onRenameCommit}
+          onKeyDown={(e) => {
+            e.stopPropagation()
+            if (e.key === 'Enter') { e.preventDefault(); onRenameCommit?.() }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onRenameCancel?.() }
+          }}
+          maxLength={60}
+          className="ml-1 min-w-0 flex-1 rounded-md border border-accent/60 bg-card px-1.5 py-0.5 text-[15px] outline-none"
+        />
+      ) : (
         <button
           type="button"
-          onClick={onDelete}
-          className={`flex h-8 w-8 items-center justify-center rounded-lg bg-coral text-[12px] font-medium text-white transition-colors active:opacity-70 ml-2`}
-          title="Удалить папку"
+          onClick={onClick}
+          className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
+            active ? 'font-medium text-ink' : 'text-ink'
+          }`}
         >
-          <FolderMinus size={16} />
+          <span className="text-accent">{icon}</span>
+          <span className="min-w-0 flex-1 truncate text-[15px]">{label}</span>
         </button>
       )}
-    </button>
+      {onMenu && (
+        <button
+          type="button"
+          data-folder-menu-trigger
+          aria-label={`Действия с папкой ${label}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onMenu(anchorFromElement(e.currentTarget))
+          }}
+          className="folder-menu-btn flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink2/15 text-ink2 transition-colors hover:bg-ink2/25 active:bg-ink2/30"
+        >
+          <Ellipsis size={16} />
+        </button>
+      )}
+      {count !== undefined && <span className="min-w-[1.25rem] shrink-0 text-right text-[13px] text-ink2">{count}</span>}
+    </div>
   )
 }

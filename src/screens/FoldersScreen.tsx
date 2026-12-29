@@ -1,57 +1,96 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { ChevronRight, Folder as FolderIcon, FolderMinus, FolderPlus, Settings, SquarePen, Trash2 } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { ChevronRight, Ellipsis, Folder as FolderIcon, FolderPlus, Settings, SquarePen, Trash2 } from 'lucide-react'
 import { BottomBar, NavButton, Screen } from '../components/Nav'
-import { ActionSheet, TextPromptModal } from '../components/Sheets'
+import { FolderMenu, anchorFromElement, type MenuAnchor } from '../components/FolderMenu'
+import { TextPromptModal } from '../components/Sheets'
 import { useLongPress } from '../lib/useLongPress'
 import type { NotesStore } from '../lib/store'
 import type { FolderRef } from '../lib/types'
+import type { SortMode } from '../lib/sort'
 
+interface RowProps {
+  icon: ReactNode
+  label: string
+  count: number
+  onClick: () => void
+  onMenu?: (anchor: MenuAnchor) => void
+  renaming?: boolean
+  value?: string
+  onRenameChange?: (value: string) => void
+  onRenameCommit?: () => void
+  onRenameCancel?: () => void
+}
+
+/** Строка папки в стиле Apple Notes. Кнопка «…» — выпадающее меню действий. */
 function Row({
   icon,
   label,
   count,
   onClick,
-  onLong,
-  onDelete,
-}: {
-  icon: ReactNode
-  label: string
-  count: number
-  onClick: () => void
-  onLong?: () => void
-  onDelete?: () => void
-}) {
-  const lp = useLongPress(() => onLong?.())
+  onMenu,
+  renaming = false,
+  value = '',
+  onRenameChange,
+  onRenameCommit,
+  onRenameCancel,
+}: RowProps) {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const renameInput = useRef<HTMLInputElement>(null)
+  const lp = useLongPress(() => {
+    if (!onMenu) return
+    if (rowRef.current) onMenu(anchorFromElement(rowRef.current))
+  })
+
   return (
-    <button
-      type="button"
-      {...(onLong ? lp.handlers : {})}
+    <div
+      ref={rowRef}
+      {...(onMenu ? lp.handlers : {})}
       onClick={() => {
-        if (onLong && lp.consumeFired()) return
+        if (renaming) return
+        if (onMenu && lp.consumeFired()) return
         onClick()
       }}
-      className="flex w-full items-center pl-4 text-left transition-colors active:bg-fill"
+      className={`folder-row group flex w-full items-center pl-4 text-left transition-colors active:bg-fill ${renaming ? 'bg-fill' : ''}`}
     >
       <span className="flex w-8 shrink-0 items-center text-accent">{icon}</span>
-      <span className="row-body flex min-h-[46px] min-w-0 flex-1 items-center border-b border-sep py-2 pr-3">
-        <span className="flex-1 truncate text-[17px]">{label}</span>
-        <span className="mr-1 text-[17px] text-ink2">{count}</span>
-        <ChevronRight size={18} className="text-ink2/60" />
-      </span>
-      {onDelete && (
-        <span
-          role="button"
-          onClick={(e) => {
+      {renaming ? (
+        <input
+          ref={renameInput}
+          autoFocus
+          value={value}
+          onChange={(e) => onRenameChange?.(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onBlur={onRenameCommit}
+          onKeyDown={(e) => {
             e.stopPropagation()
-            onDelete()
+            if (e.key === 'Enter') { e.preventDefault(); onRenameCommit?.() }
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onRenameCancel?.() }
           }}
-          className="flex w-11 shrink-0 items-center justify-center text-ink2"
-          title="Удалить папку"
-        >
-          <FolderMinus size={18} />
-        </span>
+          maxLength={60}
+          className="min-w-0 flex-1 rounded-md border border-accent/60 bg-bg px-1.5 py-1 text-[17px] outline-none"
+        />
+      ) : (
+        <span className="flex-1 truncate text-[17px]">{label}</span>
       )}
-    </button>
+      <div className="flex items-center gap-1 pr-1">
+        {onMenu && (
+          <button
+            type="button"
+            data-folder-menu-trigger
+            aria-label={`Действия с папкой ${label}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              onMenu(anchorFromElement(e.currentTarget))
+            }}
+            className="folder-menu-btn mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink2/15 text-ink2 transition-colors hover:bg-ink2/25 active:bg-ink2/30"
+          >
+            <Ellipsis size={17} />
+          </button>
+        )}
+        <span className="min-w-[1.25rem] text-right text-[17px] text-ink2">{count}</span>
+        <ChevronRight size={18} className="shrink-0 text-ink2/60" />
+      </div>
+    </div>
   )
 }
 
@@ -60,14 +99,34 @@ export function FoldersScreen({
   onOpenFolder,
   onNewNote,
   onSettings,
+  sort,
+  onSort,
 }: {
   store: NotesStore
   onOpenFolder: (f: FolderRef) => void
   onNewNote: () => void
   onSettings: () => void
+  sort?: SortMode
+  onSort?: (mode: SortMode) => void
 }) {
   const [creating, setCreating] = useState(false)
-  const [menuFolder, setMenuFolder] = useState<string | null>(null)
+  const [menu, setMenu] = useState<{ folderId: string; anchor: MenuAnchor } | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
+  const [renameValue, setRenameValue] = useState('')
+
+  const commitRename = () => {
+    if (!renamingId) return
+    const name = renameValue.trim()
+    if (name) store.renameFolder(renamingId, name)
+    setRenamingId(null)
+  }
+
+  const deleteFolder = async (folderId: string) => {
+    const folder = store.folders.find((f) => f.id === folderId)
+    if (!folder) return
+    if (!window.confirm(`Удалить папку «${folder.name}»?\nЗаметки из неё будут перемещены в «Корзину»`)) return
+    await store.deleteFolder(folderId)
+  }
 
   const counts = useMemo(() => {
     const byFolder = new Map<string, number>()
@@ -88,7 +147,7 @@ export function FoldersScreen({
     () => [...store.folders].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
     [store.folders],
   )
-  const menu = store.folders.find((f) => f.id === menuFolder)
+  const menuFolder = menu ? store.folders.find((f) => f.id === menu.folderId) : null
 
   return (
     <Screen
@@ -123,7 +182,12 @@ export function FoldersScreen({
       }
     >
       <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
-        <Row icon={<FolderIcon size={22} />} label="Все заметки" count={counts.all} onClick={() => onOpenFolder('all')} />
+        <Row
+          icon={<FolderIcon size={22} />}
+          label="Все заметки"
+          count={counts.all}
+          onClick={() => onOpenFolder('all')}
+        />
       </div>
 
       {sortedFolders.length > 0 && (
@@ -137,18 +201,18 @@ export function FoldersScreen({
                 label={f.name}
                 count={counts.byFolder.get(f.id) ?? 0}
                 onClick={() => onOpenFolder(f.id)}
-                onLong={() => setMenuFolder(f.id)}
-                onDelete={async () => {
-                  const confirmText = `Удалить папку "${f.name}"?\nЗаметки из неё останутся во «Всех заметках» (без папки).`
-                  if (window.confirm(confirmText)) {
-                    await store.deleteFolder(f.id)
-                    onOpenFolder('all')
-                  }
-                }}
+                onMenu={(anchor) => setMenu({ folderId: f.id, anchor })}
+                renaming={renamingId === f.id}
+                value={renameValue}
+                onRenameChange={setRenameValue}
+                onRenameCommit={commitRename}
+                onRenameCancel={() => setRenamingId(null)}
               />
             ))}
           </div>
-          <p className="px-8 pt-2 text-[12px] text-ink2">Удерживайте папку, чтобы удалить её.</p>
+          <p className="px-8 pt-2 text-[12px] text-ink2">
+            Нажмите «…», чтобы открыть действия с папкой.
+          </p>
         </>
       )}
 
@@ -171,25 +235,24 @@ export function FoldersScreen({
           onClose={() => setCreating(false)}
         />
       )}
-      {menu && (
-        <ActionSheet
-          title={menu.name}
-          onClose={() => setMenuFolder(null)}
-          actions={[
-            {
-              label: 'Удалить папку',
-              destructive: true,
-              icon: <FolderMinus size={20} />,
-              onSelect: async () => {
-                const confirmText = `Удалить папку "${menu.name}"?\nЗаметки из неё останутся во «Всех заметках» (без папки).`
-                if (window.confirm(confirmText)) {
-                  await store.deleteFolder(menu.id)
-                  onOpenFolder('all')
-                  setMenuFolder(null)
-                }
-              },
-            },
-          ]}
+      {menu && menuFolder && (
+        <FolderMenu
+          anchor={menu.anchor}
+          folderId={menu.folderId}
+          folderName={menuFolder.name}
+          sort={sort}
+          onSort={onSort}
+          onRename={() => {
+            setMenu(null)
+            setRenamingId(menu.folderId)
+            setRenameValue(menuFolder.name)
+          }}
+          onDelete={() => {
+            setMenu(null)
+            void deleteFolder(menu.folderId)
+          }}
+          onNewFolder={() => setCreating(true)}
+          onClose={() => setMenu(null)}
         />
       )}
     </Screen>

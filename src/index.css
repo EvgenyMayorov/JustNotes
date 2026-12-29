@@ -135,6 +135,30 @@ textarea {
   border-bottom-width: 0;
 }
 
+/* Кнопка «…» в строках папок — скрыта при наведении (десктоп), всегда видна на мобильных */
+.folder-menu-btn {
+  flex-shrink: 0;
+  flex-grow: 0;
+  flex-basis: auto;
+}
+
+/* Скрыто, когда курсор умеет наводить (desktop); раскрывается через :hover */
+@media (hover: hover) and (pointer: fine) {
+  .folder-row .folder-menu-btn {
+    opacity: 0;
+  }
+  .folder-row:hover .folder-menu-btn,
+  .folder-row:focus-within .folder-menu-btn {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .folder-row .folder-menu-btn {
+    opacity: 1;
+  }
+}
+
 /* Вертикальные разделители колонок (Apple Notes style) */
 .col-resize {
   flex: 0 0 auto;

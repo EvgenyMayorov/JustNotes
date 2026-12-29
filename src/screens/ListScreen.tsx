@@ -1,4 +1,5 @@
 import type { Note } from '../lib/types'
+import type { SortMode } from '../lib/sort'
 import { noteSnippet, formatListDate } from '../lib/format'
 
 function startOfDay(d: Date): number {
@@ -54,14 +55,18 @@ export function ListScreen({
   notes,
   selectedId,
   onSelectNote,
+  sort = 'updated',
 }: {
   notes: Note[]
   selectedId?: string | null
   onSelectNote: (id: string) => void
+  sort?: SortMode
 }) {
-  // Сортировка: закреплённые первыми, потом по дате изменения
+  // Сортировка: закреплённые первыми, затем по выбранному режиму
   const sorted = [...notes].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
+    if (sort === 'title') return (a.title || '').localeCompare(b.title || '', 'ru')
+    if (sort === 'created') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
   })
 
