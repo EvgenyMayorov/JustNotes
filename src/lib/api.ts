@@ -1,3 +1,5 @@
+import type { Folder, Note } from './types';
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'https://functions.yandexcloud.net/d4ejnv9uu5s25ep92k8h';
 
 export interface ApiUser {
@@ -10,27 +12,81 @@ export interface AuthResponse {
   user: ApiUser;
 }
 
+/** Сырые данные из бэкенда Yandex Cloud Functions (snake_case). */
+interface RawFolder {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RawNote {
+  id: string;
+  folder_id: string | null;
+  title: string;
+  content: string;
+  is_pinned: boolean;
+  is_deleted: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+interface RawPullResponse {
+  folders?: RawFolder[];
+  notes?: RawNote[];
+}
+
 export interface PullResponse {
-  folders: Array<{
-    id: string;
-    name: string;
-    createdAt: string;
-    updatedAt: string;
-  }>;
-  notes: Array<{
-    id: string;
-    folderId: string | null;
-    title: string;
-    content: string;
-    pinned: boolean;
-    deletedAt: string | null;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+  folders: Folder[];
+  notes: Note[];
 }
 
 export interface PushResponse {
   ok: boolean;
+}
+
+function fromBackendFolder(r: RawFolder): Folder {
+  return {
+    id: r.id,
+    name: r.name,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function toBackendFolder(f: Folder): RawFolder {
+  return {
+    id: f.id,
+    name: f.name,
+    created_at: f.createdAt,
+    updated_at: f.updatedAt,
+  };
+}
+
+function fromBackendNote(r: RawNote): Note {
+  return {
+    id: r.id,
+    folderId: r.folder_id ?? null,
+    title: r.title ?? '',
+    content: r.content ?? '',
+    isPinned: Boolean(r.is_pinned),
+    isDeleted: Boolean(r.is_deleted),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function toBackendNote(n: Note): RawNote {
+  return {
+    id: n.id,
+    folder_id: n.folderId,
+    title: n.title,
+    content: n.content,
+    is_pinned: n.isPinned,
+    is_deleted: n.isDeleted,
+    created_at: n.createdAt,
+    updated_at: n.updatedAt,
+  };
 }
 
 interface Options {
@@ -109,25 +165,23 @@ export async function changePassword(newPassword: string, token: string): Promis
 /** Загрузка из облака: POST { action: 'pull' } -> { folders, notes } */
 export async function pull(token: string): Promise<PullResponse> {
   const res = await apiRequest('', { body: { action: 'pull' }, token });
-  return res as PullResponse;
+  const raw = (res ?? {}) as RawPullResponse;
+  return {
+    folders: (raw.folders ?? []).map(fromBackendFolder),
+    notes: (raw.notes ?? []).map(fromBackendNote),
+  };
 }
 
-/** Отправка в облако: POST { action: 'push', folders, notes } -> { ok: true } */
+/** Отправка в облако: POST { action: 'push', folders: RawFolder[], notes: RawNote[] } -> { ok: true } */
 export async function push(
   token: string,
-  folders: Array<{ id: string; name: string; createdAt: string; updatedAt: string }>,
-  notes: Array<{
-    id: string;
-    folderId: string | null;
-    title: string;
-    content: string;
-    pinned: boolean;
-    deletedAt: string | null;
-    createdAt: string;
-    updatedAt: string;
-  }>,
+  folders: Folder[],
+  notes: Note[],
 ): Promise<PushResponse> {
-  const res = await apiRequest('', { body: { action: 'push', folders, notes }, token });
+  const res = await apiRequest(
+    '',
+    { body: { action: 'push', folders: folders.map(toBackendFolder), notes: notes.map(toBackendNote) }, token },
+  );
   return res as PushResponse;
 }
 

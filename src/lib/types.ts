@@ -11,10 +11,20 @@ export interface Note {
   title: string
   /** Тело заметки без первой строки (заголовка). Чек-листы: «- [ ] текст» / «- [x] текст». */
   content: string
-  pinned: boolean
-  deletedAt: string | null
+  isPinned: boolean
+  isDeleted: boolean
   createdAt: string
   updatedAt: string
+}
+
+/** Дедупликация массива заметок по id, оставляя версию с более свежим updatedAt. */
+export function dedupeNotes(notes: Note[]): Note[] {
+  const map = new Map<string, Note>()
+  for (const n of notes) {
+    const cur = map.get(n.id)
+    if (!cur || n.updatedAt > cur.updatedAt) map.set(n.id, n)
+  }
+  return Array.from(map.values())
 }
 
 /** Системные разделы или id пользовательской папки. */

@@ -290,11 +290,11 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           <button
             type="button"
             onClick={pinNote}
-            title={note?.pinned ? 'Открепить' : 'Закрепить'}
+            title={note?.isPinned ? 'Открепить' : 'Закрепить'}
             aria-label="Закрепить/Открепить"
-            className={`flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-colors active:opacity-40 ${note?.pinned ? 'text-[#F59E0B]' : ''}`}
+            className={`flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-colors active:opacity-40 ${note?.isPinned ? 'text-[#F59E0B]' : ''}`}
           >
-            <Pin size={20} className={note?.pinned ? 'text-[#F59E0B]' : ''} />
+            <Pin size={20} className={note?.isPinned ? 'text-[#F59E0B]' : ''} />
           </button>
           <button
             type="button"
@@ -326,7 +326,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           <span className="text-[13px] text-ink2">{note ? formatFullDate(note.updatedAt) : ''}</span>
         </div>
       </header>
-      {note?.deletedAt && (
+      {note?.isDeleted && (
         <div className="px-4 py-2 bg-red-50 text-sm text-coral">
           <span className="font-medium">Заметка в корзине.</span>
           <button type="button" onClick={restoreNote} className="ml-2 underline">Восстановить</button>

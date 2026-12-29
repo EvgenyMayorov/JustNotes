@@ -127,12 +127,12 @@ function Shell() {
 
   const allNotes = store.notes
 
-  // Заметки выбранной папки («Все заметки» или «Недавно удалённые»)
+  // Заметки выбранной папки («Все заметки» или «Корзина»)
   const visibleNotes = useMemo(() => {
     const q = searchQuery.toLowerCase()
     return allNotes.filter((n) => {
-      if (selectedFolder === 'trash') return n.deletedAt !== null
-      if (n.deletedAt !== null) return false
+      if (selectedFolder === 'trash') return n.isDeleted
+      if (n.isDeleted) return false
       if (selectedFolder !== 'all' && n.folderId !== selectedFolder) return false
       if (q && n.title.toLowerCase().indexOf(q) === -1 && n.content.toLowerCase().indexOf(q) === -1) return false
       return true
@@ -148,7 +148,7 @@ function Shell() {
     selectedFolder === 'all'
       ? 'Все заметки'
       : selectedFolder === 'trash'
-        ? 'Недавно удалённые'
+        ? 'Корзина'
         : (store.folders.find((f) => f.id === selectedFolder)?.name ?? 'Заметки')
 
   // Создание заметки в текущей папке: сразу открывается в редакторе с фокусом
@@ -204,6 +204,21 @@ function Shell() {
               <span className="flex-1 text-[13px] text-ink2">
                 {visibleNotes.length > 0 ? `${visibleNotes.length}` : ''}
               </span>
+              {selectedFolder === 'trash' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm('Очистить корзину? Это удалит все заметки с isDeleted навсегда')) {
+                      store.emptyTrash()
+                    }
+                  }}
+                  aria-label="Очистить корзину"
+                  className="flex h-10 w-full items-center justify-center gap-1 rounded-lg px-2 text-left transition-colors active:bg-fill"
+                >
+                  <Trash2 size={20} />
+                  Очистить корзину
+                </button>
+              )}
               <button
                 type="button"
                 onClick={newNote}
@@ -215,7 +230,7 @@ function Shell() {
             </BottomBar>
           }
         >
-          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} />
+          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} onRestore={(id) => { if (id) store.restoreNote(id) }} onDeleteForever={(id) => { if (id) store.deleteNoteForever(id) }} />
           </Screen>
           {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
         </>
@@ -321,7 +336,7 @@ function Shell() {
           </NavButton>
         </div>
         <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
-          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} />
+          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} onRestore={(id) => { if (id) store.restoreNote(id) }} onDeleteForever={(id) => { if (id) store.deleteNoteForever(id) }} />
         </div>
       </section>
       <div
@@ -380,15 +395,21 @@ function SidebarNav({
     let trash = 0
     const byFolder = new Map<string, number>()
     for (const n of store.notes) {
-      if (n.deletedAt) {
+      if (n.isDeleted) {
         trash++
         continue
       }
       all++
       if (n.folderId) byFolder.set(n.folderId, (byFolder.get(n.folderId) ?? 0) + 1)
     }
+    // Счётчик каждой папки — строго активные заметки этой папки (!isDeleted && folderId === folder.id)
+    for (const f of store.folders) {
+      let c = 0
+      for (const n of store.notes) if (!n.isDeleted && n.folderId === f.id) c++
+      byFolder.set(f.id, c)
+    }
     return { all, trash, byFolder }
-  }, [store.notes])
+  }, [store.notes, store.folders])
 
   const sortedFolders = useMemo(
     () => [...store.folders].sort((a, b) => a.name.localeCompare(b.name, 'ru')),

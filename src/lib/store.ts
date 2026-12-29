@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { uuid } from './format'
 import { load, persist, type Persisted } from './persist'
-import type { Folder, Note } from './types'
+import { dedupeNotes, type Folder, type Note } from './types'
 import { pull, push, getTokenFromStorage } from './api'
 
 export type SyncStatus = 'local' | 'idle' | 'syncing' | 'error' | 'offline'
 
-type NotePatch = Partial<Pick<Note, 'title' | 'content' | 'pinned' | 'folderId' | 'deletedAt'>>
+type NotePatch = Partial<Pick<Note, 'title' | 'content' | 'isPinned' | 'folderId' | 'isDeleted'>>
 
 export type NotesStore = {
   folders: Folder[]
@@ -53,7 +53,8 @@ function mergeFolders(local: Folder[], remote: Folder[]): Folder[] {
   return result
 }
 
-function mergeNotes(local: Note[], remote: Note[]): Note[] {
+function mergeNotes(local: Note[], remote: Note[], dirty: string[]): Note[] {
+  const dirtySet = new Set(dirty)
   const remoteMap = new Map(remote.map((r) => [r.id, r]))
   const result: Note[] = []
   const seen = new Set<string>()
@@ -65,18 +66,24 @@ function mergeNotes(local: Note[], remote: Note[]): Note[] {
       continue
     }
     seen.add(l.id)
-    if (r.updatedAt > l.updatedAt) result.push(r)
-    else result.push(l)
+    // Заметку, которую пользователь редактирует прямо сейчас (dirty), не перезаписываем.
+    if (dirtySet.has(l.id) || l.updatedAt >= r.updatedAt) result.push(l)
+    else result.push(r)
   }
   for (const r of remote) {
     if (!seen.has(r.id)) result.push(r)
   }
-  return result
+  // Убираем возможные дубликаты по id (оставляя более свежую версию по updatedAt)
+  return dedupeNotes(result)
 }
 
 export function useNotesStore(userId: string | null) {
   const key = `justnotes:data:${userId ?? 'local'}`
-  const [data, setData] = useState<Persisted>(() => load(key, false))
+  const [data, setData] = useState<Persisted>(() => {
+    const loaded = load(key, false)
+    // Дедупликация по id при загрузке: оставляем версию с более свежим updatedAt
+    return { ...loaded, notes: dedupeNotes(loaded.notes) }
+  })
   const dataRef = useRef(data)
   const [status, setStatus] = useState<SyncStatus>('local')
 
@@ -117,7 +124,7 @@ export function useNotesStore(userId: string | null) {
       const remote = await pull(token)
       const merged: Persisted = {
         folders: mergeFolders(dataRef.current.folders, remote.folders),
-        notes: mergeNotes(dataRef.current.notes, remote.notes),
+        notes: mergeNotes(dataRef.current.notes, remote.notes, dataRef.current.dirtyNotes),
         dirtyFolders: dataRef.current.dirtyFolders,
         dirtyNotes: dataRef.current.dirtyNotes,
         deleted: dataRef.current.deleted,
@@ -175,7 +182,7 @@ export function useNotesStore(userId: string | null) {
       } catch (e) {
         console.warn('[JustNotes] debounced push failed', e)
       }
-    }, 800)
+    }, 600)
   }, [userId, write])
 
   const commit = useCallback(
@@ -193,12 +200,15 @@ export function useNotesStore(userId: string | null) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') void sync()
     }
+    const onFocus = () => void sync()
     window.addEventListener('online', onOnline)
     document.addEventListener('visibilitychange', onVisible)
-    const interval = window.setInterval(() => void sync(), 60_000)
+    window.addEventListener('focus', onFocus)
+    const interval = window.setInterval(() => void sync(), 10_000)
     return () => {
       window.removeEventListener('online', onOnline)
       document.removeEventListener('visibilitychange', onVisible)
+      document.removeEventListener('focus', onFocus)
       window.clearInterval(interval)
       if (timer.current !== null) window.clearTimeout(timer.current)
     }
@@ -220,8 +230,8 @@ export function useNotesStore(userId: string | null) {
         folderId: folder === 'all' || folder === 'trash' ? null : folder,
         title: '',
         content: '',
-        pinned: false,
-        deletedAt: null,
+        isPinned: false,
+        isDeleted: false,
         createdAt: now,
         updatedAt: now,
       }
@@ -258,17 +268,17 @@ export function useNotesStore(userId: string | null) {
   const togglePin = useCallback(
     (id: string) => {
       const n = dataRef.current.notes.find((x) => x.id === id)
-      if (n) patchNote(id, { pinned: !n.pinned })
+      if (n) patchNote(id, { isPinned: !n.isPinned })
     },
     [patchNote],
   )
 
   const trashNote = useCallback(
-    (id: string) => patchNote(id, { deletedAt: new Date().toISOString(), pinned: false }),
+    (id: string) => patchNote(id, { isDeleted: true, isPinned: false }),
     [patchNote],
   )
 
-  const restoreNote = useCallback((id: string) => patchNote(id, { deletedAt: null }), [patchNote])
+  const restoreNote = useCallback((id: string) => patchNote(id, { isDeleted: false }), [patchNote])
 
   const moveNote = useCallback(
     (id: string, folderId: string | null) => patchNote(id, { folderId }),
@@ -303,12 +313,12 @@ export function useNotesStore(userId: string | null) {
 
   const discardIfEmpty = useCallback((id: string) => {
     const n = dataRef.current.notes.find((x) => x.id === id)
-    if (n && n.deletedAt === null && isNoteEmpty(n.title, n.content)) deleteNoteForever(id)
+    if (n && !n.isDeleted && isNoteEmpty(n.title, n.content)) deleteNoteForever(id)
   }, [deleteNoteForever])
 
   const emptyTrash = useCallback(() => {
     commit((d) => {
-      const trashed = d.notes.filter((n) => n.deletedAt !== null)
+      const trashed = d.notes.filter((n) => n.isDeleted)
       if (trashed.length === 0) return d
       const ids = new Set(trashed.map((n) => n.id))
       return {
@@ -338,7 +348,7 @@ export function useNotesStore(userId: string | null) {
         const notes = d.notes.map((n) => {
           if (n.folderId !== id) return n
           touched.push(n.id)
-          return { ...n, folderId: null, deletedAt: now, updatedAt: now }
+          return { ...n, folderId: null, isDeleted: true, updatedAt: now }
         })
         return {
           ...d,

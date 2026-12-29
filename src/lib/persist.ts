@@ -1,4 +1,4 @@
-import type { Folder, Note } from './types'
+import { dedupeNotes, type Folder, type Note } from './types'
 
 export type Table = 'notes' | 'folders'
 
@@ -34,7 +34,7 @@ export function load(key: string, cloud: boolean): Persisted {
     /* повреждённый кэш — начинаем с пустого */
   }
   const limit = Date.now() - TRASH_DAYS * 86_400_000
-  const expired = data.notes.filter((n) => n.deletedAt !== null && new Date(n.deletedAt).getTime() < limit)
+  const expired = data.notes.filter((n) => n.isDeleted && new Date(n.updatedAt).getTime() < limit)
   if (expired.length > 0) {
     const ids = new Set(expired.map((n) => n.id))
     data = {
@@ -44,7 +44,8 @@ export function load(key: string, cloud: boolean): Persisted {
       deleted: cloud ? [...data.deleted, ...expired.map((n) => ({ table: 'notes' as const, id: n.id }))] : data.deleted,
     }
   }
-  return data
+  // Дедупликация по id при загрузке: оставляем версию с более свежим updatedAt
+  return { ...data, notes: dedupeNotes(data.notes) }
 }
 
 export function persist(key: string, data: Persisted) {

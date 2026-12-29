@@ -129,19 +129,25 @@ export function FoldersScreen({
   }
 
   const counts = useMemo(() => {
-    const byFolder = new Map<string, number>()
     let all = 0
     let trash = 0
+    const byFolder = new Map<string, number>()
     for (const n of store.notes) {
-      if (n.deletedAt) {
+      if (n.isDeleted) {
         trash++
         continue
       }
       all++
       if (n.folderId) byFolder.set(n.folderId, (byFolder.get(n.folderId) ?? 0) + 1)
     }
+    // Счётчик каждой папки — строго активные заметки этой папки (!isDeleted && folderId === folder.id)
+    for (const f of store.folders) {
+      let c = 0
+      for (const n of store.notes) if (!n.isDeleted && n.folderId === f.id) c++
+      byFolder.set(f.id, c)
+    }
     return { all, trash, byFolder }
-  }, [store.notes])
+  }, [store.notes, store.folders])
 
   const sortedFolders = useMemo(
     () => [...store.folders].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
@@ -193,7 +199,7 @@ export function FoldersScreen({
       {sortedFolders.length > 0 && (
         <>
           <h2 className="px-8 pb-1.5 pt-6 text-[13px] font-semibold uppercase tracking-wide text-ink2">Мои папки</h2>
-          <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
+          <div className="grouped mx-4 space-y-2 overflow-hidden rounded-xl bg-card">
             {sortedFolders.map((f) => (
               <Row
                 key={f.id}
@@ -216,7 +222,7 @@ export function FoldersScreen({
         </>
       )}
 
-      <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
+      <div className="grouped mx-4 space-y-2 overflow-hidden rounded-xl bg-card">
         <Row
           icon={<Trash2 size={22} />}
           label="Корзина"
