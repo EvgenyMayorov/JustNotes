@@ -22,8 +22,8 @@ function readAuth(): AuthState {
     if (raw) {
       const p = JSON.parse(raw) as Partial<AuthState> & { userId?: string; email?: string }
       if (p.mode === 'local') return { mode: 'local' }
-      if (p.mode === 'cloud' && p.userId) {
-        return { mode: 'cloud', userId: p.userId, email: p.email ?? '' }
+      if (p.mode === 'cloud' && p.userId && p.email) {
+        return { mode: 'cloud', userId: p.userId, email: p.email }
       }
     }
   } catch {
@@ -32,7 +32,7 @@ function readAuth(): AuthState {
   // Если есть сохранённый токен и пользователь — восстанавливаем облачную сессию
   const token = getTokenFromStorage()
   const user = getUserFromStorage()
-  if (token && user) {
+  if (token && user && user.email) {
     return { mode: 'cloud', userId: user.id, email: user.email }
   }
   return { mode: 'out' }

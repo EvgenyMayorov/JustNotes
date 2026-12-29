@@ -102,9 +102,9 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
           </button>
         </header>
         <div className="flex-1 overflow-y-auto p-3 sm:p-4">
-          {auth.mode === 'local' ? (
+          {auth.mode === 'local' || auth.mode === 'out' ? (
             <>
-              <Section title="Профиль" subtitle="Локальный режим без аккаунта">
+              <Section title="Профиль" subtitle="Локальный режим (без синхронизации)">
                 <form onSubmit={submitAuth} className="space-y-3">
                   <div className="overflow-hidden rounded-xl bg-card">
                     <label className="relative block">
