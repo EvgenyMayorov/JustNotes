@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, Check, Copy, ListChecks, Pin, Share2, FileX } from 'lucide-react'
+import { ArrowUpDown, ChevronLeft, FileX, ListChecks, Pin } from 'lucide-react'
 import { Checkbox } from '../components/Checkbox'
 import { makeBlock, parseContent, serializeBody, type Block, type BlockStyle } from '../lib/blocks'
-import { getLineSpacingPreset, LINE_SPACING_PRESETS, useLineSpacing } from '../lib/lineSpacing'
+import { LINE_SPACING_MAX_MM, LINE_SPACING_MIN_MM, useLineSpacing } from '../lib/lineSpacing'
 import { formatFullDate } from '../lib/format'
 import type { Note } from '../lib/types'
 import type { NotesStore } from '../lib/store'
 
 const AUTOSAVE_MS = 400
+
+/** Варианты межстрочного отступа в редакторе: от 1 мм до 10 мм с шагом 1 мм. */
+const SPACING_MM_OPTIONS: number[] = Array.from(
+  { length: LINE_SPACING_MAX_MM - LINE_SPACING_MIN_MM + 1 },
+  (_, i) => LINE_SPACING_MIN_MM + i,
+)
 
 interface Props {
   note: Note | null
@@ -19,11 +25,9 @@ interface Props {
 export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   const [title, setTitle] = useState('')
   const [blocks, setBlocks] = useState<Block[]>([makeBlock('p', '')])
-  const [copied, setCopied] = useState(false)
   const [showAaMenu, setShowAaMenu] = useState(false)
-  // Межстрочный интервал выбран в меню «Aa» или в настройках; сохраняется в localStorage
   const [lineSpacing, setLineSpacing] = useLineSpacing()
-  const spacing = getLineSpacingPreset(lineSpacing)
+  const [showSpacingMenu, setShowSpacingMenu] = useState(false)
 
   const titleInputRef = useRef<HTMLInputElement | null>(null)
   const titleRef = useRef('')
@@ -166,22 +170,6 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
     store.deleteNoteForever(note.id)
   }
 
-  const copyNote = async () => {
-    const lines = serializeBody(blocksRef.current).split('\n').map((l) => l.replace(/^- \[[ x]\] /, '• '))
-    const text = [title, ...lines].filter(Boolean).join('\n')
-    try { await navigator.clipboard.writeText(text); setCopied(true); window.setTimeout(() => setCopied(false), 1500) } catch {}
-  }
-
-  const shareNote = async () => {
-    const lines = serializeBody(blocksRef.current).split('\n').map((l) => l.replace(/^- \[[ x]\] /, '• '))
-    const text = [title, ...lines].filter(Boolean).join('\n')
-    const nav: any = navigator
-    if (typeof nav.share === 'function') {
-      try { await nav.share({ title: title || 'Заметка', text }) } catch {}
-    } else {
-      void copyNote()
-    }
-  }
   useEffect(() => {
     if (timerRef.current !== null) {
       window.clearTimeout(timerRef.current)
@@ -257,6 +245,39 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           >
             Aa
           </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowSpacingMenu(v => !v)}
+              title="Межстрочный отступ"
+              aria-label="Межстрочный отступ"
+              className="flex h-10 items-center gap-1.5 rounded-lg px-2 text-[13px] text-coral active:bg-fill"
+            >
+              <ArrowUpDown size={16} className="text-ink" />
+              <span className="text-[11px]">{lineSpacing} мм</span>
+            </button>
+            {showSpacingMenu && (
+              <div
+                className="absolute right-0 top-12 z-50 w-28 rounded-xl border border-sep bg-card shadow-lg p-1 overflow-hidden"
+                style={{ maxHeight: '200px', overflowY: 'auto' }}
+              >
+                <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-ink2">1–10 мм</div>
+                {SPACING_MM_OPTIONS.map((mm) => (
+                  <button
+                    key={mm}
+                    type="button"
+                    onClick={() => {
+                      setLineSpacing(mm)
+                      setShowSpacingMenu(false)
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 px-2 py-1 text-[11px] transition-colors hover:bg-fill/50 ${lineSpacing === mm ? 'font-semibold text-accent' : ''}`}
+                  >
+                    {mm} мм
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           {showAaMenu && (
             <div className="absolute right-0 top-12 z-50 w-40 rounded-xl border border-sep bg-card shadow-lg p-1 overflow-hidden">
               <button
@@ -287,25 +308,6 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
               >
                 Monospaced
               </button>
-              <div className="mt-1 border-t border-sep pt-1">
-                <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-ink2">Межстрочный интервал</div>
-                {LINE_SPACING_PRESETS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setLineSpacing(p.id)
-                      setShowAaMenu(false)
-                    }}
-                    className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-[14px] transition-colors hover:bg-fill/50 ${
-                      lineSpacing === p.id ? 'font-semibold text-accent' : 'text-ink'
-                    }`}
-                  >
-                    {p.label}
-                    {lineSpacing === p.id && <Check size={16} />}
-                  </button>
-                ))}
-              </div>
             </div>
           )}
         </div>
@@ -328,25 +330,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           >
             <FileX size={20} />
           </button>
-          <button
-            type="button"
-            onClick={shareNote}
-            title="Поделиться"
-            aria-label="Поделиться"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
-          >
-            <Share2 size={20} />
-          </button>
-          <button
-            type="button"
-            onClick={() => void copyNote()}
-            title="Скопировать"
-            aria-label="Копировать"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-opacity active:opacity-40"
-          >
-            {copied ? <Check size={20} className="text-[#F59E0B]" /> : <Copy size={20} />}
-          </button>
-          <span className="text-[11px] text-ink2 shrink-0">{note ? formatFullDate(note.updatedAt) : ''}</span>
+          <span className="text-[11px] text-ink2 shrink-0 pr-3">{note ? formatFullDate(note.updatedAt) : ''}</span>
         </div>
       </header>
       {note?.isDeleted && (
@@ -374,7 +358,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                   <div
                     key={b.key}
                     className="flex items-start gap-2 rounded bg-transparent"
-                    style={{ marginBottom: spacing.gap }}
+                    style={{ marginBottom: `${lineSpacing}mm` }}
                   >
                     <Checkbox checked={b.checked} onToggle={() => toggleTodo(b.key)} />
                     <input
@@ -388,7 +372,6 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                       }}
                       data-block-key={b.key}
                       className={`flex-1 bg-transparent outline-none text-[16px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
-                      style={{ lineHeight: spacing.lineHeight }}
                     />
                   </div>
                 )
@@ -397,7 +380,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                 <div
                   key={b.key}
                   className="flex-1 rounded-md bg-transparent text-sm text-ink whitespace-pre-wrap break-words"
-                  style={{ marginBottom: spacing.gap }}
+                  style={{ marginBottom: `${lineSpacing}mm` }}
                 >
                   <input
                     ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}
@@ -410,7 +393,6 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                     }}
                     data-block-key={b.key}
                     className="w-full bg-transparent outline-none text-[16px] text-ink break-words"
-                    style={{ lineHeight: spacing.lineHeight }}
                   />
                 </div>
               )

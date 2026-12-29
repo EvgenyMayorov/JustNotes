@@ -1,60 +1,48 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-/** Режимы межстрочного интервала в редакторе заметок. */
-export type LineSpacing = 'compact' | 'normal' | 'wide'
+/** Межстрочный отступ в редакторе заметок: значение в миллиметрах (1–10). */
+export const LINE_SPACING_MIN_MM = 1
+export const LINE_SPACING_MAX_MM = 10
+export const DEFAULT_LINE_SPACING_MM = 2
 
-const KEY = 'justnotes:lineSpacing'
+const KEY = 'justnotes:lineSpacingMm'
+/** Старый ключ (v1.0.17), хранил пресеты 'compact' | 'normal' | 'wide'. */
+const LEGACY_KEY = 'justnotes:lineSpacing'
+const LEGACY_MAP: Record<string, number> = { compact: 1, normal: 2, wide: 4 }
 
-/** Ключ localStorage, в котором хранится выбранный режим. */
+/** Ключ localStorage, в котором хранится выбранный отступ (в мм). */
 export const LINE_SPACING_KEY = KEY
-
-export interface LineSpacingPreset {
-  id: LineSpacing
-  label: string
-  /** Межстрочный интервал (высота строки в px). Кратен клетке тетрадной сетке 6px. */
-  lineHeight: number
-  /** Вертикальный отступ между текстовыми блоками в px. Кратен клетке сетке 6px. */
-  gap: number
-}
-
-/**
- * Три предустановки. Шаг строки (line-height) и отступ между блоками —
- * всегда кратны шагу мелкой тетрадной клетки (6px), так буквы ровно ложатся
- * на горизонтальные линии сетки фона редактора.
- */
-export const LINE_SPACING_PRESETS: LineSpacingPreset[] = [
-  { id: 'compact', label: 'Компактный', lineHeight: 24, gap: 0 },
-  { id: 'normal', label: 'Обычный', lineHeight: 30, gap: 6 },
-  { id: 'wide', label: 'Широкий', lineHeight: 36, gap: 6 },
-]
-
-export const DEFAULT_LINE_SPACING: LineSpacing = 'normal'
 
 let listeners = new Set<() => void>()
 
-export function readLineSpacing(): LineSpacing {
+function clampMm(v: number): number {
+  if (!Number.isFinite(v)) return DEFAULT_LINE_SPACING_MM
+  return Math.min(LINE_SPACING_MAX_MM, Math.max(LINE_SPACING_MIN_MM, Math.round(v)))
+}
+
+export function readLineSpacing(): number {
   try {
     const raw = localStorage.getItem(KEY)
-    if (typeof raw === 'string' && LINE_SPACING_PRESETS.some((p) => p.id === raw)) {
-      return raw as LineSpacing
+    if (raw !== null) {
+      const n = Number(raw)
+      if (Number.isFinite(n)) return clampMm(n)
     }
+    const legacy = localStorage.getItem(LEGACY_KEY)
+    if (legacy && legacy in LEGACY_MAP) return clampMm(LEGACY_MAP[legacy])
   } catch {
     /* localStorage недоступен (приватный режим, переполнение и т.п.) */
   }
-  return DEFAULT_LINE_SPACING
+  return DEFAULT_LINE_SPACING_MM
 }
 
-export function saveLineSpacing(v: LineSpacing): void {
+export function saveLineSpacing(v: number): void {
+  const n = clampMm(v)
   try {
-    localStorage.setItem(KEY, v)
+    localStorage.setItem(KEY, String(n))
   } catch {
     /* игнорируем ошибки записи */
   }
   listeners.forEach((fn) => fn())
-}
-
-export function getLineSpacingPreset(id: LineSpacing): LineSpacingPreset {
-  return LINE_SPACING_PRESETS.find((p) => p.id === id) ?? LINE_SPACING_PRESETS[0]
 }
 
 function subscribe(cb: () => void): () => void {
@@ -64,12 +52,13 @@ function subscribe(cb: () => void): () => void {
   }
 }
 
-/** Возвращает [текущий режим, сеттер]. Режим синхронизируется через localStorage
- *  между редактором, настройками и вкладками приложения. */
-export function useLineSpacing(): [LineSpacing, (v: LineSpacing) => void] {
-  const id = useSyncExternalStore(subscribe, readLineSpacing, readLineSpacing)
-  const setId = useCallback((v: LineSpacing) => {
+/** Возвращает [текущий отступ в мм, сеттер]. Значение синхронизируется через
+ *  localStorage между редактором и вкладками приложения. */
+export function useLineSpacing(): [number, (v: number) => void] {
+  const mm = useSyncExternalStore(subscribe, readLineSpacing, readLineSpacing)
+  const setMm = useCallback((v: number) => {
     saveLineSpacing(v)
   }, [])
-  return [id, setId]
+  return [mm, setMm]
 }
+
