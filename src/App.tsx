@@ -72,6 +72,10 @@ function Shell() {
   const [listWidth, setListWidth] = useState(() => readStoredWidth('justnotes:listWidth', LIST_MIN, LIST_MAX, LIST_DEFAULT))
   const [dragCol, setDragCol] = useState<'sidebar' | 'list' | null>(null)
 
+  // Защита от невалидных/нулевых ширин из localStorage (чтобы колонки не схлопывались на десктопе)
+  const safeSidebarWidth = sidebarWidth > 0 && Number.isFinite(sidebarWidth) ? sidebarWidth : SIDEBAR_DEFAULT
+  const safeListWidth = listWidth > 0 && Number.isFinite(listWidth) ? listWidth : LIST_DEFAULT
+
   // Сохраняем ширины в localStorage при изменении
   useEffect(() => {
     try { localStorage.setItem('justnotes:sidebarWidth', String(sidebarWidth)) } catch { /* ignore */ }
@@ -297,7 +301,7 @@ function Shell() {
           <>
             <aside
               className="flex shrink-0 flex-col border-r border-sep bg-[#F5F4F0] dark:bg-[#1C1C1E]"
-              style={{ width: sidebarWidth }}
+              style={{ width: safeSidebarWidth }}
             >
               {sidebar}
             </aside>
@@ -322,7 +326,7 @@ function Shell() {
       {/* Колонка 2: список заметок (~300px) */}
       <section
         className="flex shrink-0 flex-col border-r border-sep bg-card dark:bg-[#141416]"
-        style={{ width: listWidth }}
+        style={{ width: safeListWidth }}
       >
         <div className="flex h-12 shrink-0 items-center gap-1 border-b border-sep px-3">
           {bp === 'tablet' && (

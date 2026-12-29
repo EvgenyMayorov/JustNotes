@@ -29,13 +29,13 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever }: Ca
             <span
               className={`block truncate text-[16px] ${isPinned ? 'font-semibold' : 'font-medium'} ${isSelected ? 'text-accent' : 'text-ink'}`}
             >
-              {note.title || '(без названия)'}
+              {(note.title ?? '') || '(без названия)'}
             </span>
             <span className="mt-0.5 block truncate text-[13px] text-ink2">
-              {noteSnippet(note.content, note.title) || 'Нет дополнительного текста'}
+              {noteSnippet(note.content, note.title ?? undefined) || 'Нет дополнительного текста'}
             </span>
           </span>
-          <span className="shrink-0 text-[12px] text-ink2">{formatListDate(note.updatedAt)}</span>
+          <span className="shrink-0 text-[12px] text-ink2">{formatListDate(note.updatedAt ?? '')}</span>
         </div>
       </button>
       {note.isDeleted && (
@@ -82,9 +82,9 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever }: Ca
   // Сортировка: закреплённые первыми, затем по выбранному режиму
   const sorted = [...notes].sort((a, b) => {
     if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1
-    if (sort === 'title') return (a.title || '').localeCompare(b.title || '', 'ru')
-    if (sort === 'created') return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+    if (sort === 'title') return (a.title ?? '').localeCompare(b.title ?? '', 'ru')
+    if (sort === 'created') return new Date(b.createdAt ?? '').getTime() - new Date(a.createdAt ?? '').getTime()
+    return new Date(b.updatedAt ?? '').getTime() - new Date(a.updatedAt ?? '').getTime()
   })
 
   if (sorted.length === 0) {

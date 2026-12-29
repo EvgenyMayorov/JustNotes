@@ -31,6 +31,7 @@ function startOfDay(d: Date): number {
 /** Дата для списка заметок: время / «Вчера» / день недели / дата. */
 export function formatListDate(iso: string): string {
   const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
   const days = Math.round((startOfDay(new Date()) - startOfDay(d)) / 86_400_000)
   if (days <= 0) return timeFmt.format(d)
   if (days === 1) return 'Вчера'
@@ -40,12 +41,14 @@ export function formatListDate(iso: string): string {
   }
   return shortFmt.format(d)
 }
-
 /** Полная дата для верхней части редактора. */
 export function formatFullDate(iso: string): string {
   const d = new Date(iso)
+  if (isNaN(d.getTime())) return ''
   return `${longFmt.format(d)} в ${timeFmt.format(d)}`
 }
+
+
 
 /** Краткое превью текста заметки: первая непустая строка без маркеров списка.
  * Если первая непустая строка совпадает с заголовком (title), она пропускается,

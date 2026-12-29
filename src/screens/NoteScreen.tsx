@@ -222,7 +222,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   }, [blocks])
   return (
     <div className="flex flex-col h-full">
-      <header className="flex items-center justify-between border-b border-sep px-4 py-2 bg-bg/80">
+      <header className="flex items-center justify-between px-4 py-2 bg-transparent">
         <div className="flex items-center gap-3">
           {onBack && (
             <button
@@ -323,7 +323,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           >
             {copied ? <Check size={20} className="text-[#F59E0B]" /> : <Copy size={20} />}
           </button>
-          <span className="text-[13px] text-ink2">{note ? formatFullDate(note.updatedAt) : ''}</span>
+          <span className="text-[11px] text-ink2 shrink-0">{note ? formatFullDate(note.updatedAt) : ''}</span>
         </div>
       </header>
       {note?.isDeleted && (
@@ -350,7 +350,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                 return (
                   <div
                     key={b.key}
-                    className="flex items-start gap-2 p-2 rounded border border-sep/50 bg-fill/50 mb-2"
+                    className="flex items-start gap-2 p-2 rounded bg-transparent mb-2"
                   >
                     <Checkbox checked={b.checked} onToggle={() => toggleTodo(b.key)} />
                     <input
@@ -371,7 +371,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
               return (
                 <div
                   key={b.key}
-                  className="flex-1 rounded-md p-2 bg-fill text-sm text-ink whitespace-pre-wrap break-words mb-2"
+                  className="flex-1 rounded-md p-2 bg-transparent text-sm text-ink whitespace-pre-wrap break-words mb-2"
                 >
                   <input
                     ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}

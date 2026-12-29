@@ -169,6 +169,30 @@ textarea {
   background-attachment: local;
 }
 
+/* Поля ввода и блоки в редакторе полностью прозрачны: клетка проходит прямо под буквами */
+.notebook-grid input,
+.notebook-grid textarea {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.notebook-grid input:hover,
+.notebook-grid input:focus,
+.notebook-grid textarea:hover,
+.notebook-grid textarea:focus {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  outline: none;
+}
+.notebook-grid input:-webkit-autofill,
+.notebook-grid textarea:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px transparent inset;
+  -webkit-text-fill-color: rgb(var(--ink));
+  transition: background-color 9999s ease-out 0s;
+}
+
 /* Вертикальные разделители колонок (Apple Notes style) */
 .col-resize {
   flex: 0 0 auto;
