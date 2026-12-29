@@ -214,17 +214,18 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   }, [blocks])
   return (
     <div className="flex flex-col h-full">
-      <header className="flex items-center justify-between px-4 py-2 bg-transparent">
-        <div className="flex items-center gap-3">
+      <header className="flex flex-wrap items-center justify-between gap-x-1 gap-y-1 px-2 py-2 pr-3 bg-transparent md:flex-nowrap md:px-4">
+        <div className="relative flex shrink-0 items-center gap-0.5 md:gap-1">
           {onBack && (
             <button
               type="button"
               onClick={onBack}
-              className="flex h-10 items-center gap-2 rounded-lg px-2 text-[17px] text-ink2 hover:text-accent transition-colors"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-ink2 transition-colors hover:text-accent active:bg-fill md:h-10 md:w-auto md:gap-2 md:px-2 md:text-[15px]"
               aria-label="Назад"
+              title="Назад"
             >
               <ChevronLeft size={20} />
-              <span>Назад</span>
+              <span className="hidden md:inline">Назад</span>
             </button>
           )}
           <button
@@ -232,7 +233,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
             onClick={addChecklist}
             title="Добавить чек-лист"
             aria-label="Добавить чек-лист"
-            className="flex h-10 items-center gap-2 rounded-lg px-2 text-[15px] text-coral active:bg-fill"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-coral transition-colors active:bg-fill md:h-10 md:w-10"
           >
             <ListChecks size={20} />
           </button>
@@ -241,24 +242,24 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
             onClick={() => setShowAaMenu((v) => !v)}
             title="Стиль текста"
             aria-label="Стиль текста"
-            className="flex h-10 items-center gap-2 rounded-lg px-2 text-[15px] text-coral active:bg-fill"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg px-1 text-[15px] font-semibold text-coral transition-colors active:bg-fill md:h-10 md:w-10"
           >
             Aa
           </button>
-          <div className="flex items-center gap-2">
+          <div className="relative flex shrink-0 items-center">
             <button
               type="button"
-              onClick={() => setShowSpacingMenu(v => !v)}
-              title="Межстрочный отступ"
-              aria-label="Межстрочный отступ"
-              className="flex h-10 items-center gap-1.5 rounded-lg px-2 text-[13px] text-coral active:bg-fill"
+              onClick={() => setShowSpacingMenu((v) => !v)}
+              title="Межстрочный отступ (1–10 мм)"
+              aria-label="Межстрочный отступ (1–10 мм)"
+              className="flex h-9 shrink-0 items-center gap-1 rounded-lg bg-card px-1.5 text-[12px] font-medium text-ink shadow-sm transition-colors active:bg-fill md:h-10"
             >
-              <ArrowUpDown size={16} className="text-ink" />
-              <span className="text-[11px]">{lineSpacing} мм</span>
+              <ArrowUpDown size={15} className="text-ink2" />
+              <span className="tabular-nums">{lineSpacing} мм</span>
             </button>
             {showSpacingMenu && (
               <div
-                className="absolute right-0 top-12 z-50 w-28 rounded-xl border border-sep bg-card shadow-lg p-1 overflow-hidden"
+                className="absolute left-0 top-full mt-1 z-50 w-28 rounded-xl border border-sep bg-card shadow-lg p-1 overflow-hidden"
                 style={{ maxHeight: '200px', overflowY: 'auto' }}
               >
                 <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-ink2">1–10 мм</div>
@@ -279,7 +280,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
             )}
           </div>
           {showAaMenu && (
-            <div className="absolute right-0 top-12 z-50 w-40 rounded-xl border border-sep bg-card shadow-lg p-1 overflow-hidden">
+            <div className="absolute left-0 top-full mt-1 z-50 w-40 rounded-xl border border-sep bg-card shadow-lg p-1 overflow-hidden">
               <button
                 type="button"
                 onClick={() => applyStyle('Title')}
@@ -311,13 +312,13 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="relative flex min-w-0 flex-1 flex-wrap items-center justify-end gap-x-1.5 gap-y-1 md:flex-nowrap">
           <button
             type="button"
             onClick={pinNote}
             title={note?.isPinned ? 'Открепить' : 'Закрепить'}
             aria-label="Закрепить/Открепить"
-            className={`flex h-10 w-10 items-center justify-center rounded-xl bg-card text-ink transition-colors active:opacity-40 ${note?.isPinned ? 'text-[#F59E0B]' : ''}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card transition-colors active:opacity-40 md:h-10 md:w-10 ${note?.isPinned ? 'text-[#F59E0B]' : 'text-ink'}`}
           >
             <Pin size={20} className={note?.isPinned ? 'text-[#F59E0B]' : ''} />
           </button>
@@ -326,11 +327,16 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
             onClick={trashIt}
             title="Удалить заметку"
             aria-label="Удалить заметку"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-card text-coral transition-opacity active:opacity-40"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card text-coral transition-opacity active:opacity-40 md:h-10 md:w-10"
           >
             <FileX size={20} />
           </button>
-          <span className="text-[11px] text-ink2 shrink-0 pr-3">{note ? formatFullDate(note.updatedAt) : ''}</span>
+          <span
+            className="w-full whitespace-nowrap text-right text-[11px] text-ink2 md:w-auto md:text-left md:pr-3"
+            title={note ? formatFullDate(note.updatedAt) : undefined}
+          >
+            {note ? formatFullDate(note.updatedAt) : ''}
+          </span>
         </div>
       </header>
       {note?.isDeleted && (
