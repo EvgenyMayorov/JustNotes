@@ -1,30 +1,139 @@
-import { useMemo, useState } from 'react'
-import { Pin } from 'lucide-react'
-import type { Note } from '../lib/types'
+import { useCallback, useMemo, useRef, useState } from 'react'
+import { Pin, Trash2 } from 'lucide-react'
+import type { Folder, Note } from '../lib/types'
 import type { SortMode } from '../lib/sort'
 import { noteSnippet, formatListDate } from '../lib/format'
 
 /** Хэштег #слово: латиница, кириллица, цифры. */
 const TAG_RE = /#[\p{L}\p{N}]+/gu
 
-type CardProps = {
+const SWIPE_THRESHOLD = 50
+const SWIPE_TRANSLATE = -76
+
+function SwipeableCard({
+  note,
+  selectedId,
+  onSelectNote,
+  onRestore,
+  onDeleteForever,
+  onTrash,
+  isPinned = false,
+  isTrash,
+}: {
   note: Note
   selectedId: string | null
   onSelectNote: (id: string) => void
   onRestore?: (id: string) => void
   onDeleteForever?: (id: string) => void
-  /** Показать карточку в стиле закреплённой заметки (фон Cream Surface 1 + булавка). */
+  /** Переместить заметку в Корзину (свайп влево). */
+  onTrash?: (id: string) => void
   isPinned?: boolean
-}
-
-function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever, isPinned = false }: CardProps) {
+  /** Если мы внутри «Корзины», нажатие на корзину удаляет навсегда с подтверждением. */
+  isTrash?: boolean
+}) {
   const isSelected = selectedId === note.id
+  const [translateX, setTranslateX] = useState(0)
+  const [isSwipedOpen, setIsSwipedOpen] = useState(false)
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
+  const isHorizontalRef = useRef(false)
+
+  const closeSwipe = useCallback(() => {
+    setTranslateX(0)
+    setIsSwipedOpen(false)
+  }, [])
+
+  const onTouchStart = (e: React.TouchEvent | React.PointerEvent) => {
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY
+    touchStartRef.current = { x: clientX, y: clientY }
+    isHorizontalRef.current = false
+  }
+
+  const onTouchMove = (e: React.TouchEvent | React.PointerEvent) => {
+    if (!touchStartRef.current) return
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY
+    const deltaX = clientX - touchStartRef.current.x
+    const deltaY = clientY - touchStartRef.current.y
+
+    if (!isHorizontalRef.current) {
+      if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY)) {
+        isHorizontalRef.current = true
+        e.preventDefault()
+      } else if (Math.abs(deltaY) > 10) {
+        touchStartRef.current = null
+        return
+      }
+    }
+
+    if (isHorizontalRef.current && deltaX < 0) {
+      e.preventDefault()
+      const moveX = Math.max(deltaX, SWIPE_TRANSLATE)
+      setTranslateX(moveX)
+      setIsSwipedOpen(moveX <= -SWIPE_THRESHOLD)
+    }
+  }
+
+  const onTouchEnd = () => {
+    if (!isHorizontalRef.current) {
+      touchStartRef.current = null
+      return
+    }
+    if (translateX <= -SWIPE_THRESHOLD) {
+      setTranslateX(SWIPE_TRANSLATE)
+      setIsSwipedOpen(true)
+    } else {
+      setTranslateX(0)
+      setIsSwipedOpen(false)
+    }
+    touchStartRef.current = null
+    isHorizontalRef.current = false
+  }
+
+  const handleTrashClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    e.preventDefault()
+    closeSwipe()
+    if (!onTrash) return
+    if (isTrash) {
+      if (window.confirm(`Удалить заметку «${note.title || '(без названия)'}» навсегда?`)) {
+        onTrash(note.id)
+      }
+    } else {
+      onTrash(note.id)
+    }
+  }
 
   return (
-    <div className={`rounded-xl border border-sep px-4 py-3 space-y-2 ${isPinned ? 'bg-card' : 'bg-bg'}`}>
+    <div
+      className={`relative rounded-xl border border-sep px-4 py-3 space-y-2 ${isPinned ? 'bg-card' : 'bg-bg'} overflow-hidden`}
+      style={{ transform: `translateX(${translateX}px)`, transition: isSwipedOpen || translateX !== 0 ? 'transform 0.2s ease' : 'transform 0.15s ease-out' }}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onPointerDown={onTouchStart}
+      onPointerMove={onTouchMove}
+      onPointerUp={onTouchEnd}
+      onPointerCancel={onTouchEnd}
+    >
+      {isSwipedOpen && onTrash && (
+        <div className="absolute top-0 right-0 h-full flex items-center justify-center" style={{ width: '72px' }}>
+          <button
+            type="button"
+            onClick={handleTrashClick}
+            className="flex h-full w-full items-center justify-center rounded-xl bg-[#FF3B30] text-white transition-colors active:bg-red-600"
+            aria-label="Удалить заметку"
+          >
+            <Trash2 size={20} />
+          </button>
+        </div>
+      )}
       <button
         type="button"
-        onClick={() => onSelectNote(note.id)}
+        onClick={() => {
+          closeSwipe()
+          onSelectNote(note.id)
+        }}
         className={`w-full rounded-lg px-3 py-2 text-left transition-colors active:bg-fill transition-transform duration-150 active:scale-[0.99] ${isSelected ? 'bg-fill' : 'bg-transparent'} ${
           note.isDeleted ? 'underline underline-offset-2 active:opacity-40' : ''
         }`}
@@ -51,7 +160,7 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever, isPi
           {onRestore && (
             <button
               type="button"
-              onClick={() => onRestore(note.id)}
+              onClick={(e) => { e.stopPropagation(); closeSwipe(); onRestore(note.id) }}
               className="text-accent underline underline-offset-2 active:opacity-40"
             >
               Восстановить
@@ -60,7 +169,7 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever, isPi
           {onDeleteForever && (
             <button
               type="button"
-              onClick={() => onDeleteForever(note.id)}
+              onClick={(e) => { e.stopPropagation(); closeSwipe(); onDeleteForever(note.id) }}
               className="text-coral underline underline-offset-2 active:opacity-40"
             >
               Удалить навсегда
@@ -74,19 +183,28 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever, isPi
 
 export function ListScreen({
   notes,
+  folders = [],
   selectedId,
   onSelectNote,
   onRestore,
   onDeleteForever,
+  onTrash,
+  isTrash = false,
   sort = 'updated',
 }: {
   notes: Note[]
+  /** Папки (включая удалённые, для раздела «Корзина»). */
+  folders?: Folder[]
   selectedId?: string | null
   onSelectNote: (id: string) => void
   /** Восстановить удалённую заметку (доступно в «Корзине»). */
   onRestore?: (id: string) => void
   /** Удалить удалённую заметку навсегда (доступно в «Корзине»). */
   onDeleteForever?: (id: string) => void
+  /** Переместить заметку в Корзину (свайп влево). */
+  onTrash?: (id: string) => void
+  /** Мы в разделе «Корзина». */
+  isTrash?: boolean
   sort?: SortMode
 }) {
   const [activeTag, setActiveTag] = useState<string | null>(null)
@@ -123,7 +241,13 @@ export function ListScreen({
     return new Date(b.updatedAt ?? '').getTime() - new Date(a.updatedAt ?? '').getTime()
   })
 
-  if (sorted.length === 0) {
+  // Удалённые папки (для раздела «Корзина»)
+  const deletedFolders = useMemo(
+    () => folders.filter((f) => f.deletedAt),
+    [folders],
+  )
+
+  if (sorted.length === 0 && deletedFolders.length === 0) {
     return (
       <p className="px-4 py-6 text-center text-[14px] text-ink2">
         {activeTag ? `Заметок с тегом «#{activeTag}» нет` : 'Заметок нет'}
@@ -155,20 +279,82 @@ export function ListScreen({
           </div>
         </div>
       )}
+
+      {/* Раздел «УДАЛЁННЫЕ ПАПКИ» внутри Корзины */}
+      {isTrash && deletedFolders.length > 0 && (
+        <>
+          <h2 className="px-4 mt-4 mb-1 text-[13px] font-semibold uppercase tracking-wider text-ink2">
+            УДАЛЁННЫЕ ПАПКИ
+          </h2>
+          <div className="space-y-2 px-2 pb-1">
+            {deletedFolders.map((folder) => {
+              const noteCount = notes.filter(
+                (n) => n.folderId === folder.id && n.isDeleted,
+              ).length
+              return (
+                <div key={folder.id} className="rounded-xl border border-sep bg-bg p-3">
+                  <div className="flex items-start gap-3 mb-2">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-tint text-accent">
+                      <span className="text-[18px]">📁</span>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="block truncate text-[16px] font-semibold text-ink">
+                        {folder.name}
+                      </div>
+                      <div className="mt-0.5 block truncate text-[13px] text-ink2">
+                        {noteCount} {noteCount === 1 ? 'заметка' : noteCount >= 2 && noteCount <= 4 ? 'заметки' : 'заметок'}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        void (window as any)._restoreFolder?.(folder.id)
+                      }}
+                      className="flex-1 h-9 rounded-lg border border-accent bg-transparent px-3 text-[13px] font-medium text-accent transition-colors active:bg-accent/10"
+                    >
+                      Восстановить
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        if (
+                          window.confirm(`Удалить папку «${folder.name}» и все её заметки навсегда?`)
+                        ) {
+                          void (window as any)._deleteFolderForever?.(folder.id)
+                        }
+                      }}
+                      className="h-9 rounded-lg bg-[#FF3B30] px-3 text-[13px] font-medium text-white transition-colors active:bg-red-600"
+                    >
+                      Удалить
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+
       {pinned.length > 0 && (
         <>
           <h2 className="px-4 mt-2 mb-1 text-[13px] font-semibold uppercase tracking-wider text-ink2">
             Закреплённые
           </h2>
           {pinned.map((n) => (
-            <Card
+            <SwipeableCard
               key={n.id}
               note={n}
               selectedId={selectedId ?? null}
               onSelectNote={onSelectNote}
               onRestore={onRestore}
               onDeleteForever={onDeleteForever}
+              onTrash={onTrash}
               isPinned
+              isTrash={isTrash}
             />
           ))}
         </>
@@ -179,13 +365,15 @@ export function ListScreen({
             Заметки
           </h2>
           {unpinned.map((n) => (
-            <Card
+            <SwipeableCard
               key={n.id}
               note={n}
               selectedId={selectedId ?? null}
               onSelectNote={onSelectNote}
               onRestore={onRestore}
               onDeleteForever={onDeleteForever}
+              onTrash={onTrash}
+              isTrash={isTrash}
             />
           ))}
         </>

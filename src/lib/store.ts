@@ -25,6 +25,8 @@ export type NotesStore = {
   emptyTrash: () => void
   createFolder: (name: string) => string
   deleteFolder: (id: string) => void
+  restoreFolder: (id: string) => void
+  deleteFolderForever: (id: string) => void
   renameFolder: (id: string, name: string) => void
 }
 
@@ -318,14 +320,24 @@ export function useNotesStore(userId: string | null) {
 
   const emptyTrash = useCallback(() => {
     commit((d) => {
-      const trashed = d.notes.filter((n) => n.isDeleted)
-      if (trashed.length === 0) return d
-      const ids = new Set(trashed.map((n) => n.id))
+      const trashedNotes = d.notes.filter((n) => n.isDeleted)
+      const trashedFolders = d.folders.filter((f) => f.deletedAt)
+      if (trashedNotes.length === 0 && trashedFolders.length === 0) return d
+      const noteIds = new Set(trashedNotes.map((n) => n.id))
+      const folderIds = new Set(trashedFolders.map((f) => f.id))
       return {
         ...d,
-        notes: d.notes.filter((n) => !ids.has(n.id)),
-        dirtyNotes: d.dirtyNotes.filter((x) => !ids.has(x)),
-        deleted: userId ? [...d.deleted, ...trashed.map((n) => ({ table: 'notes' as const, id: n.id }))] : d.deleted,
+        notes: d.notes.filter((n) => !noteIds.has(n.id)),
+        folders: d.folders.filter((f) => !folderIds.has(f.id)),
+        dirtyNotes: d.dirtyNotes.filter((x) => !noteIds.has(x)),
+        dirtyFolders: d.dirtyFolders.filter((x) => !folderIds.has(x)),
+        deleted: userId
+          ? [
+              ...d.deleted,
+              ...trashedNotes.map((n) => ({ table: 'notes' as const, id: n.id })),
+              ...trashedFolders.map((f) => ({ table: 'folders' as const, id: f.id })),
+            ]
+          : d.deleted,
       }
     })
   }, [userId, commit])
@@ -342,19 +354,22 @@ export function useNotesStore(userId: string | null) {
     async (id: string) => {
       const token = getTokenFromStorage()
       commit((d) => {
-        if (!d.folders.some((f) => f.id === id)) return d
+        const folder = d.folders.find((f) => f.id === id)
+        if (!folder || folder.deletedAt) return d
         const now = new Date().toISOString()
         const touched: string[] = []
         const notes = d.notes.map((n) => {
           if (n.folderId !== id) return n
           touched.push(n.id)
-          return { ...n, folderId: null, isDeleted: true, updatedAt: now }
+          return { ...n, isDeleted: true, updatedAt: now }
         })
         return {
           ...d,
-          folders: d.folders.filter((f) => f.id !== id),
+          folders: d.folders.map((f) =>
+            f.id === id ? { ...f, deletedAt: now, updatedAt: now } : f,
+          ),
           notes,
-          dirtyFolders: d.dirtyFolders.filter((x) => x !== id),
+          dirtyFolders: [...d.dirtyFolders, id],
           dirtyNotes: Array.from(new Set([...d.dirtyNotes, ...touched])),
           deleted: userId ? [...d.deleted, { table: 'folders', id }] : d.deleted,
         }
@@ -371,6 +386,70 @@ export function useNotesStore(userId: string | null) {
           }))
         } catch (e) {
           console.warn('[JustNotes] deleteFolder push failed', e)
+        }
+      }
+    },
+    [userId, commit],
+  )
+
+  const restoreFolder = useCallback((id: string) => {
+    commit((d) => {
+      const folder = d.folders.find((f) => f.id === id)
+      if (!folder || !folder.deletedAt) return d
+      const now = new Date().toISOString()
+      const touched: string[] = []
+      const notes = d.notes.map((n) => {
+        if (n.folderId !== id) return n
+        if (!n.isDeleted) return n
+        touched.push(n.id)
+        return { ...n, isDeleted: false, updatedAt: now }
+      })
+      return {
+        ...d,
+        folders: d.folders.map((f) =>
+          f.id === id ? { ...f, deletedAt: null, updatedAt: now } : f,
+        ),
+        notes,
+        dirtyFolders: [...d.dirtyFolders, id],
+        dirtyNotes: Array.from(new Set([...d.dirtyNotes, ...touched])),
+        deleted: d.deleted.filter((x) => !(x.table === 'folders' && x.id === id)),
+      }
+    })
+  }, [commit])
+
+  const deleteFolderForever = useCallback(
+    (id: string) => {
+      const token = getTokenFromStorage()
+      commit((d) => {
+        const folder = d.folders.find((f) => f.id === id)
+        if (!folder || !folder.deletedAt) return d
+        const noteIds = d.notes
+          .filter((n) => n.folderId === id && n.isDeleted)
+          .map((n) => n.id)
+        return {
+          ...d,
+          folders: d.folders.filter((f) => f.id !== id),
+          notes: d.notes.filter((n) => !(n.folderId === id && n.isDeleted)),
+          dirtyFolders: d.dirtyFolders.filter((x) => x !== id),
+          dirtyNotes: d.dirtyNotes.filter((x) => !noteIds.includes(x)),
+          deleted: userId
+            ? [
+                ...d.deleted,
+                { table: 'folders', id },
+                ...noteIds.map((nid) => ({ table: 'notes' as const, id: nid })),
+              ]
+            : d.deleted,
+        }
+      })
+      // Синхронизация с бэкендом
+      if (token) {
+        try {
+          const cur = dataRef.current
+          void push(token, cur.folders, cur.notes).catch((e) =>
+            console.warn('[JustNotes] deleteFolderForever push failed', e),
+          )
+        } catch (e) {
+          console.warn('[JustNotes] deleteFolderForever push failed', e)
         }
       }
     },
@@ -395,8 +474,29 @@ export function useNotesStore(userId: string | null) {
       emptyTrash,
       createFolder,
       deleteFolder,
+      restoreFolder,
+      deleteFolderForever,
       renameFolder,
     }),
-    [data, status, sync, forceSync, createNote, updateNoteText, togglePin, trashNote, restoreNote, moveNote, deleteNoteForever, discardIfEmpty, emptyTrash, createFolder, deleteFolder, renameFolder],
+    [
+      data,
+      status,
+      sync,
+      forceSync,
+      createNote,
+      updateNoteText,
+      togglePin,
+      trashNote,
+      restoreNote,
+      moveNote,
+      deleteNoteForever,
+      discardIfEmpty,
+      emptyTrash,
+      createFolder,
+      deleteFolder,
+      restoreFolder,
+      deleteFolderForever,
+      renameFolder,
+    ],
   )
 }

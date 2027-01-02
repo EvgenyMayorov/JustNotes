@@ -3,6 +3,8 @@ export interface Folder {
   name: string
   createdAt: string
   updatedAt: string
+  /** Мягкое удаление: папка в Корзине. Если заполнено — папка не показывается в общем списке. */
+  deletedAt?: string | null
 }
 
 export interface Note {

@@ -149,8 +149,12 @@ export function FoldersScreen({
       all++
       if (n.folderId) byFolder.set(n.folderId, (byFolder.get(n.folderId) ?? 0) + 1)
     }
+    // Удалённые папки тоже считаются в корзине
+    const deletedFolderCount = store.folders.filter((f) => f.deletedAt).length
+    trash += deletedFolderCount
     // Счётчик каждой папки — строго активные заметки этой папки (!isDeleted && folderId === folder.id)
     for (const f of store.folders) {
+      if (f.deletedAt) continue
       let c = 0
       for (const n of store.notes) if (!n.isDeleted && n.folderId === f.id) c++
       byFolder.set(f.id, c)
@@ -159,7 +163,10 @@ export function FoldersScreen({
   }, [store.notes, store.folders])
 
   const sortedFolders = useMemo(
-    () => [...store.folders].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+    () =>
+      [...store.folders]
+        .filter((f) => !f.deletedAt)
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
     [store.folders],
   )
   const menuFolder = menu ? store.folders.find((f) => f.id === menu.folderId) : null

@@ -63,6 +63,12 @@ function Shell() {
   const userId = auth.mode === 'cloud' ? auth.userId : null
   const store = useNotesStore(userId)
 
+  // Глобальные обработчики для раздела «Удалённые папки» в ListScreen
+  if (typeof window !== 'undefined') {
+    ;(window as any)._restoreFolder = (id: string) => store.restoreFolder(id)
+    ;(window as any)._deleteFolderForever = (id: string) => store.deleteFolderForever(id)
+  }
+
   const [selectedFolder, setSelectedFolder] = useState<FolderRef>('all')
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -260,7 +266,7 @@ function Shell() {
             </BottomBar>
           }
         >
-          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} onRestore={(id) => { if (id) store.restoreNote(id) }} onDeleteForever={(id) => { if (id) store.deleteNoteForever(id) }} />
+          <ListScreen notes={visibleNotes} folders={store.folders} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} onRestore={(id) => { if (id) store.restoreNote(id) }} onDeleteForever={(id) => { if (id) store.deleteNoteForever(id) }} onTrash={(id) => { if (id) store.trashNote(id) }} isTrash={selectedFolder === 'trash'} />
           </Screen>
           {settingsOpen && <SettingsScreen store={store} onClose={() => setSettingsOpen(false)} />}
         </>
@@ -366,7 +372,7 @@ function Shell() {
           </NavButton>
         </div>
         <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
-          <ListScreen notes={visibleNotes} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} onRestore={(id) => { if (id) store.restoreNote(id) }} onDeleteForever={(id) => { if (id) store.deleteNoteForever(id) }} />
+          <ListScreen notes={visibleNotes} folders={store.folders} selectedId={selectedNoteId} onSelectNote={openNote} sort={sortMode} onRestore={(id) => { if (id) store.restoreNote(id) }} onDeleteForever={(id) => { if (id) store.deleteNoteForever(id) }} onTrash={(id) => { if (id) store.trashNote(id) }} isTrash={selectedFolder === 'trash'} />
         </div>
       </section>
       <div
@@ -432,8 +438,12 @@ function SidebarNav({
       all++
       if (n.folderId) byFolder.set(n.folderId, (byFolder.get(n.folderId) ?? 0) + 1)
     }
+    // Удалённые папки тоже считаются в корзине
+    const deletedFolderCount = store.folders.filter((f) => f.deletedAt).length
+    trash += deletedFolderCount
     // Счётчик каждой папки — строго активные заметки этой папки (!isDeleted && folderId === folder.id)
     for (const f of store.folders) {
+      if (f.deletedAt) continue
       let c = 0
       for (const n of store.notes) if (!n.isDeleted && n.folderId === f.id) c++
       byFolder.set(f.id, c)
@@ -442,7 +452,10 @@ function SidebarNav({
   }, [store.notes, store.folders])
 
   const sortedFolders = useMemo(
-    () => [...store.folders].sort((a, b) => a.name.localeCompare(b.name, 'ru')),
+    () =>
+      [...store.folders]
+        .filter((f) => !f.deletedAt)
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
     [store.folders],
   )
 
