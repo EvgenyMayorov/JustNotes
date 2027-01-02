@@ -18,6 +18,7 @@ export default {
         'accent-pressed': c('accent-pressed'),
         'accent-tint': c('accent-tint'),
         'folder-yellow': c('folder-yellow'),
+        'folder-glow': c('folder-glow'),
         highlight: c('highlight'),
         'on-accent': c('on-accent'),
       },

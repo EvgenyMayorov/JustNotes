@@ -19,6 +19,7 @@
   --accent-pressed: 216 126 31; /* Notes Orange Pressed (#D87E1F) */
   --accent-tint: 255 241 221; /* Notes Orange Tint (#FFF1DD) */
   --folder-yellow: 245 215 115; /* Folder Yellow (#F5D773) */
+  --folder-glow: 250 232 160; /* Folder Inner Highlight (#FAE8A0) */
   --highlight: 255 235 120; /* Highlight Yellow (#FFEB78) */
   --coral: 255 59 48; /* Error Red (#FF3B30) */
   --on-accent: 255 255 255;
@@ -38,6 +39,7 @@
   --accent-pressed: 216 126 31;
   --accent-tint: 255 241 221;
   --folder-yellow: 245 215 115;
+  --folder-glow: 250 232 160; /* Folder Inner Highlight (#FAE8A0) */
   --highlight: 255 235 120;
   --coral: 255 59 48; /* Error Red (#FF3B30) */
   --on-accent: 255 255 255;

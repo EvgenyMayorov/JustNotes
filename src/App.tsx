@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Ellipsis, Menu, Settings, SquarePen, Trash2 } from 'lucide-react'
+import { FolderIcon } from './components/FolderIcon'
 import { getRemoteVersion, isNewer, isStandalone } from './lib/versionCheck'
 import { APP_VERSION } from './lib/version'
 import { Toolbar } from './components/Toolbar'
@@ -17,37 +18,6 @@ import { NoteScreen } from './screens/NoteScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { BackButton, BottomBar, NavButton, Screen } from './components/Nav'
 import type { FolderRef } from './lib/types'
-
-/** Папка Apple Notes: заливка Folder Yellow с обводкой Notes Orange. */
-function FolderIcon({ size = 19 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0"
-    >
-      <path
-        d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"
-        fill="rgb(var(--folder-yellow))"
-        stroke="rgb(var(--accent))"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M4 4h6v2H4z"
-        fill="rgb(var(--folder-yellow))"
-        stroke="rgb(var(--accent))"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 // Ограничения и значения по умолчанию для раздвигаемых колонок (десктоп)
 const SIDEBAR_MIN = 180
@@ -260,7 +230,7 @@ function Shell() {
                   aria-label="Очистить корзину"
                   className="flex h-10 w-full items-center justify-center gap-1 rounded-lg px-2 text-left transition-colors active:bg-fill"
                 >
-                  <Trash2 size={20} />
+                  <Trash2 size={20} className="text-coral" />
                   Очистить корзину
                 </button>
               )}
@@ -476,18 +446,18 @@ function SidebarNav({
           <button
             type="button"
             onClick={() => onOpenFolder('all')}
-            className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
+            className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill transition-transform duration-150 active:scale-[0.99] ${
               selectedFolder === 'all' ? 'bg-fill font-semibold text-ink' : 'text-ink'
             }`}
           >
-            <span className="text-accent"><FolderIcon size={19} /></span>
+            <span className="text-accent"><FolderIcon size={24} /></span>
             <span className="min-w-0 flex-1 truncate text-[17px]">Все заметки</span>
             {counts.all !== undefined && <span className="text-[13px] text-ink2">{counts.all}</span>}
           </button>
           {sortedFolders.map((f) => (
             <SidebarItem
               key={f.id}
-              icon={<FolderIcon size={19} />}
+              icon={<FolderIcon size={24} />}
               label={f.name}
               count={counts.byFolder.get(f.id) ?? 0}
               active={selectedFolder === f.id}
@@ -508,11 +478,11 @@ function SidebarNav({
           <button
             type="button"
             onClick={() => onOpenFolder('trash')}
-            className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
+            className={`flex h-10 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill transition-transform duration-150 active:scale-[0.99] ${
               selectedFolder === 'trash' ? 'bg-fill font-semibold text-ink' : 'text-ink'
             }`}
           >
-            <span className="text-accent"><Trash2 size={19} /></span>
+            <span className="text-coral"><Trash2 size={19} /></span>
             <span className="min-w-0 flex-1 truncate text-[17px]">Корзина</span>
             {counts.trash !== undefined && <span className="text-[13px] text-ink2">{counts.trash}</span>}
           </button>
@@ -574,7 +544,6 @@ function SidebarItem({
         active && !renaming ? 'bg-fill' : ''
       } ${renaming ? 'bg-fill' : ''}`}
     >
-      <span className="flex w-8 shrink-0 items-center text-accent">{icon}</span>
       {renaming ? (
         <input
           autoFocus
@@ -594,7 +563,7 @@ function SidebarItem({
         <button
           type="button"
           onClick={onClick}
-          className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill ${
+          className={`flex h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left transition-colors active:bg-fill transition-transform duration-150 active:scale-[0.99] ${
             active ? 'font-semibold text-ink' : 'text-ink'
           }`}
         >

@@ -2,42 +2,12 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronRight, Ellipsis, FolderPlus, Settings, SquarePen, Trash2 } from 'lucide-react'
 import { BottomBar, NavButton, Screen } from '../components/Nav'
 import { FolderMenu, anchorFromElement, type MenuAnchor } from '../components/FolderMenu'
+import { FolderIcon } from '../components/FolderIcon'
 import { TextPromptModal } from '../components/Sheets'
 import { useLongPress } from '../lib/useLongPress'
 import type { NotesStore } from '../lib/store'
 import type { FolderRef } from '../lib/types'
 import type { SortMode } from '../lib/sort'
-
-/** Папка Apple Notes: заливка Folder Yellow с обводкой Notes Orange. */
-function FolderIcon({ size = 22 }: { size?: number }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="shrink-0"
-    >
-      <path
-        d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"
-        fill="rgb(var(--folder-yellow))"
-        stroke="rgb(var(--accent))"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M4 4h6v2H4z"
-        fill="rgb(var(--folder-yellow))"
-        stroke="rgb(var(--accent))"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 interface RowProps {
   icon: ReactNode
@@ -220,7 +190,7 @@ export function FoldersScreen({
     >
       <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
         <Row
-          icon={<FolderIcon size={22} />}
+          icon={<FolderIcon size={24} />}
           label="Все заметки"
           count={counts.all}
           onClick={() => onOpenFolder('all')}
@@ -234,7 +204,7 @@ export function FoldersScreen({
             {sortedFolders.map((f) => (
               <Row
                 key={f.id}
-                icon={<FolderIcon size={22} />}
+                icon={<FolderIcon size={24} />}
                 label={f.name}
                 count={counts.byFolder.get(f.id) ?? 0}
                 onClick={() => onOpenFolder(f.id)}
@@ -255,7 +225,7 @@ export function FoldersScreen({
 
       <div className="grouped mx-4 space-y-2 overflow-hidden rounded-xl bg-card">
         <Row
-          icon={<Trash2 size={22} />}
+          icon={<Trash2 size={24} className="text-coral" />}
           label="Корзина"
           count={counts.trash}
           onClick={() => onOpenFolder('trash')}

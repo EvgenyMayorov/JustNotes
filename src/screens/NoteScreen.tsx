@@ -377,7 +377,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                         else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onTodoEmptyBackspace(b) }
                       }}
                       data-block-key={b.key}
-                      className={`flex-1 bg-transparent outline-none text-[17px] ${b.checked ? 'line-through opacity-50 text-ink' : 'text-ink'}`}
+                      className={`flex-1 bg-transparent outline-none text-[17px] transition-all duration-300 ${b.checked ? 'line-through opacity-50 text-ink' : 'text-ink'}`}
                     />
                   </div>
                 )
