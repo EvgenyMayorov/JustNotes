@@ -37,6 +37,8 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   const noteIdRef = useRef<string | null>(null)
   const inputsRef = useRef(new Map<string, HTMLInputElement | HTMLTextAreaElement>())
   const focusKeyRef = useRef<string | null>(null)
+  const lastFocusedBlockRef = useRef<string | null>(null)
+  const cursorPosRef = useRef<number | null>(null)
 
   const save = useCallback(() => {
     const id = noteIdRef.current
@@ -56,9 +58,19 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
     }, AUTOSAVE_MS)
   }, [save])
   const onTitleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const v = e.target.value
+    const el = e.target
+    const start = el.selectionStart ?? 0
+    const end = el.selectionEnd ?? 0
+    let v = el.value
+    // Программная автозаглавная первая буква для заголовка заметки
+    const m = v.match(/^\s*([a-zA-Zа-яё])/)
+    if (m) {
+      const idx = (m.index ?? 0) + m[1].length - 1
+      v = v.slice(0, idx) + m[1].toUpperCase() + v.slice(idx + 1)
+    }
     setTitle(v)
     titleRef.current = v
+    el.setSelectionRange(start, end)
     scheduleSave()
   }
 
@@ -67,6 +79,34 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
     setBlocks(next)
     scheduleSave()
   }
+
+  const onBlockTextChange = useCallback(
+    (key: string) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      const el = e.target
+      const start = el.selectionStart ?? 0
+      const end = el.selectionEnd ?? 0
+      let v = el.value
+      cursorPosRef.current = start
+      lastFocusedBlockRef.current = key
+
+      const block = blocksRef.current.find((b) => b.key === key)
+      const isFirstBlock = blocksRef.current[0]?.key === key
+      const wasEmpty = block ? block.text === '' : false
+
+      // Программная автозаглавная первая буква: первый блок заметки или пустой блок/пункт списка
+      if (isFirstBlock || wasEmpty) {
+        const m = v.match(/^\s*([a-zA-Zа-яё])/)
+        if (m) {
+          const idx = (m.index ?? 0) + m[1].length - 1
+          v = v.slice(0, idx) + m[1].toUpperCase() + v.slice(idx + 1)
+        }
+      }
+
+      setBlockText(key, v)
+      el.setSelectionRange(start, end)
+    },
+    [setBlockText],
+  )
 
   const toggleTodo = (key: string) => {
     const next = blocksRef.current.map((b) => (b.key === key ? { ...b, checked: !b.checked } : b))
@@ -89,15 +129,52 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
   }
 
   const addChecklist = () => {
-    const list = [...blocksRef.current]
-    while (list.length > 1 && list[list.length - 1].type === 'p' && list[list.length - 1].text === '') {
-      list.pop()
-    }
-    if (list.length === 1 && list[0].type === 'p' && list[0].text === '') list.pop()
+    const blocks = blocksRef.current
+    const targetKey = lastFocusedBlockRef.current
+    const cursorPos = cursorPosRef.current ?? 0
+
     const nb = makeBlock('todo', '')
-    const idx = list.findIndex((b) => b.key === nb.key)
-    const next = [...list.slice(0, idx + 1), nb, ...list.slice(idx + 1)]
+    let next: Block[]
+
+    if (targetKey) {
+      const idx = blocks.findIndex((b) => b.key === targetKey)
+      if (idx >= 0) {
+        const target = blocks[idx]
+        // Курсор в середине текстового блока — разбиваем текст по позиции курсора
+        if (target.type === 'p' && cursorPos > 0 && cursorPos < target.text.length) {
+          const before = target.text.slice(0, cursorPos)
+          const after = target.text.slice(cursorPos)
+          const afterBlock = makeBlock('p', after)
+          next = [
+            ...blocks.slice(0, idx),
+            { ...target, text: before },
+            nb,
+            afterBlock,
+            ...blocks.slice(idx + 1),
+          ]
+        } else {
+          // Вставляем новый пункт чеклиста сразу после активного блока
+          next = [
+            ...blocks.slice(0, idx + 1),
+            nb,
+            ...blocks.slice(idx + 1),
+          ]
+        }
+      } else {
+        next = [...blocks, nb]
+      }
+    } else {
+      // Курсор не был установлен ни в одном блоке — добавляем в самый конец заметки
+      const list = [...blocks]
+      while (list.length > 1 && list[list.length - 1].type === 'p' && list[list.length - 1].text === '') {
+        list.pop()
+      }
+      if (list.length === 1 && list[0].type === 'p' && list[0].text === '') list.pop()
+      next = [...list, nb]
+    }
+
     setBlocks(next)
+    blocksRef.current = next
     focusKeyRef.current = nb.key
     scheduleSave()
   }
@@ -352,9 +429,14 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
           <>
             <input
               ref={titleInputRef}
+              autoCapitalize="sentences"
               type="text"
               value={title}
               onChange={onTitleChange}
+              onFocus={(e) => {
+                lastFocusedBlockRef.current = blocks.length > 0 ? blocks[0].key : null
+                cursorPosRef.current = e.target.selectionStart ?? 0
+              }}
               placeholder="Заголовок"
               className="w-full bg-transparent outline-none text-[20px] font-semibold leading-[26px] resize-none placeholder:text-ink2/40 pt-0 mb-3"
             />
@@ -369,9 +451,14 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                     <Checkbox checked={b.checked} onToggle={() => toggleTodo(b.key)} />
                     <input
                       ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}
+                      autoCapitalize="sentences"
                       type="text"
                       value={b.text}
-                      onChange={(e) => setBlockText(b.key, e.target.value)}
+                      onChange={onBlockTextChange(b.key)}
+                      onFocus={(e) => {
+                        lastFocusedBlockRef.current = b.key
+                        cursorPosRef.current = (e.target as HTMLInputElement).selectionStart ?? 0
+                      }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') { e.preventDefault(); onTodoEnter(b) }
                         else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onTodoEmptyBackspace(b) }
@@ -390,9 +477,14 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                 >
                   <input
                     ref={(el) => { if (el) inputsRef.current.set(b.key, el) }}
+                    autoCapitalize="sentences"
                     type="text"
                     value={b.text}
-                    onChange={(e) => setBlockText(b.key, e.target.value)}
+                    onChange={onBlockTextChange(b.key)}
+                    onFocus={(e) => {
+                      lastFocusedBlockRef.current = b.key
+                      cursorPosRef.current = (e.target as HTMLInputElement).selectionStart ?? 0
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') { e.preventDefault(); onParaEnter(b) }
                       else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onParaEmptyBackspace(b) }

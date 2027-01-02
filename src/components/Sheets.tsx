@@ -106,6 +106,7 @@ export function TextPromptModal({
           {message && <p className="mt-1 text-[13px] text-ink2">{message}</p>}
           <input
             ref={input}
+            autoCapitalize="sentences"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {

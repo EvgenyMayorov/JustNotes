@@ -19,6 +19,14 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { BackButton, BottomBar, NavButton, Screen } from './components/Nav'
 import type { FolderRef } from './lib/types'
 
+// Автозаглавная первая буква (кириллица и латиница), игнорируя ведущие пробелы
+function capitalizeFirst(s: string): string {
+  const m = s.match(/^\s*([a-zA-Zа-яё])/)
+  if (!m) return s
+  const idx = (m.index ?? 0) + m[1].length - 1
+  return s.slice(0, idx) + m[1].toUpperCase() + s.slice(idx + 1)
+}
+
 // Ограничения и значения по умолчанию для раздвигаемых колонок (десктоп)
 const SIDEBAR_MIN = 180
 const SIDEBAR_MAX = 380
@@ -309,7 +317,7 @@ function Shell() {
           message="Введите название для этой папки."
           placeholder="Название"
           confirmLabel="Сохранить"
-          onSubmit={(name) => store.createFolder(name)}
+          onSubmit={(name) => store.createFolder(capitalizeFirst(name))}
           onClose={() => setNewFolderOpen(false)}
         />
       )}
@@ -400,7 +408,7 @@ function SidebarNav({
   const commitRename = () => {
     if (!renamingId) return
     const name = renameValue.trim()
-    if (name) store.renameFolder(renamingId, name)
+    if (name) store.renameFolder(renamingId, capitalizeFirst(name))
     setRenamingId(null)
   }
 
@@ -554,6 +562,7 @@ function SidebarItem({
       {renaming ? (
         <input
           autoFocus
+          autoCapitalize="sentences"
           value={value}
           onChange={(e) => onRenameChange?.(e.target.value)}
           onClick={(e) => e.stopPropagation()}
