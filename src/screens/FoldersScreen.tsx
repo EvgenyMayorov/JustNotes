@@ -22,7 +22,11 @@ interface RowProps {
   onRenameCancel?: () => void
 }
 
-/** Строка папки в стиле Apple Notes. Кнопка «…» — выпадающее меню действий. */
+/**
+ * Строка папки в стиле Apple Notes (iOS Inset Grouped List, мобильный экран < 768px).
+ * min-h-[54px], иконка папки 28×28px, счётчик, кнопка меню 36×36px и шепврон вправо.
+ * Разделитель начинается у текста (с отступом слева от иконки), как в iOS.
+ */
 function Row({
   icon,
   label,
@@ -34,7 +38,8 @@ function Row({
   onRenameChange,
   onRenameCommit,
   onRenameCancel,
-}: RowProps) {
+  withDivider = true,
+}: RowProps & { withDivider?: boolean }) {
   const rowRef = useRef<HTMLDivElement>(null)
   const renameInput = useRef<HTMLInputElement>(null)
   const lp = useLongPress(() => {
@@ -51,9 +56,12 @@ function Row({
         if (onMenu && lp.consumeFired()) return
         onClick()
       }}
-      className={`folder-row group flex w-full items-center pl-4 text-left transition-colors active:bg-fill ${renaming ? 'bg-fill' : ''}`}
+      className={`folder-row group relative flex w-full min-h-[54px] items-center gap-3.5 px-4 py-3.5 text-left transition-colors active:bg-fill bg-card ${renaming ? 'bg-fill' : ''}`}
     >
-      <span className="flex w-8 shrink-0 items-center text-accent">{icon}</span>
+      {withDivider && (
+        <div className="absolute left-[58px] right-0 bottom-0 h-[0.5px] bg-sep" />
+      )}
+      <div className="flex shrink-0 items-center">{icon}</div>
       {renaming ? (
         <input
           ref={renameInput}
@@ -71,9 +79,10 @@ function Row({
           className="min-w-0 flex-1 rounded-md border border-accent/60 bg-bg px-1.5 py-1 text-[17px] outline-none"
         />
       ) : (
-        <span className="flex-1 truncate text-[17px]">{label}</span>
+        <span className="flex-1 min-w-0 truncate text-[17px] font-normal text-ink">{label}</span>
       )}
-      <div className="flex items-center gap-1 pr-1">
+      <div className="flex items-center gap-2 shrink-0">
+        <span className="min-w-[1.25rem] text-right text-[17px] text-ink2">{count}</span>
         {onMenu && (
           <button
             type="button"
@@ -83,13 +92,12 @@ function Row({
               e.stopPropagation()
               onMenu(anchorFromElement(e.currentTarget))
             }}
-            className="folder-menu-btn mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink2/15 text-ink2 transition-colors hover:bg-ink2/25 active:bg-ink2/30"
+            className="folder-menu-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink2/15 text-ink2 transition-colors hover:bg-ink2/25 active:bg-ink2/30"
           >
             <Ellipsis size={17} />
           </button>
         )}
-        <span className="min-w-[1.25rem] text-right text-[17px] text-ink2">{count}</span>
-        <ChevronRight size={18} className="shrink-0 text-ink2/60" />
+        <ChevronRight size={18} className="shrink-0 text-mute" />
       </div>
     </div>
   )
@@ -162,6 +170,9 @@ export function FoldersScreen({
       left={<img src="./logo.png" alt="JustNotes" className="ml-1.5 h-8 w-8 rounded-lg" />}
       right={
         <>
+          <NavButton onClick={() => setCreating(true)} label="Создать папку">
+            <FolderPlus size={22} />
+          </NavButton>
           <NavButton onClick={onSettings} label="Настройки">
             <Settings size={22} />
           </NavButton>
@@ -169,14 +180,6 @@ export function FoldersScreen({
       }
       bottom={
         <BottomBar>
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="flex h-10 items-center gap-2 text-[17px] text-accent active:opacity-40"
-          >
-            <FolderPlus size={22} />
-            Новая папка
-          </button>
           <button
             type="button"
             onClick={onNewNote}
@@ -188,23 +191,28 @@ export function FoldersScreen({
         </BottomBar>
       }
     >
-      <div className="grouped mx-4 overflow-hidden rounded-xl bg-card">
+      {/* Группа 1: «Все заметки» */}
+      <div className="mx-4 mb-6 overflow-hidden rounded-2xl">
         <Row
-          icon={<FolderIcon size={24} />}
+          icon={<FolderIcon size={28} />}
           label="Все заметки"
           count={counts.all}
           onClick={() => onOpenFolder('all')}
+          withDivider={false}
         />
       </div>
 
+      {/* Группа 2: пользовательские папки */}
       {sortedFolders.length > 0 && (
         <>
-          <h2 className="px-8 pb-1.5 pt-6 text-[13px] font-semibold uppercase tracking-wide text-ink2">Мои папки</h2>
-          <div className="grouped mx-4 space-y-2 overflow-hidden rounded-xl bg-card">
-            {sortedFolders.map((f) => (
+          <h2 className="px-4 mb-2 text-[13px] font-semibold uppercase tracking-wide text-ink2">
+            ПАПКИ
+          </h2>
+          <div className="mx-4 mb-6 overflow-hidden rounded-2xl">
+            {sortedFolders.map((f, i) => (
               <Row
                 key={f.id}
-                icon={<FolderIcon size={24} />}
+                icon={<FolderIcon size={28} />}
                 label={f.name}
                 count={counts.byFolder.get(f.id) ?? 0}
                 onClick={() => onOpenFolder(f.id)}
@@ -214,21 +222,21 @@ export function FoldersScreen({
                 onRenameChange={setRenameValue}
                 onRenameCommit={commitRename}
                 onRenameCancel={() => setRenamingId(null)}
+                withDivider={i < sortedFolders.length - 1}
               />
             ))}
           </div>
-          <p className="px-8 pt-2 text-[12px] text-ink2">
-            Нажмите «…», чтобы открыть действия с папкой.
-          </p>
         </>
       )}
 
-      <div className="grouped mx-4 space-y-2 overflow-hidden rounded-xl bg-card">
+      {/* Группа 3: «Корзина» */}
+      <div className="mx-4 overflow-hidden rounded-2xl">
         <Row
-          icon={<Trash2 size={24} className="text-coral" />}
+          icon={<Trash2 size={28} className="text-coral" />}
           label="Корзина"
           count={counts.trash}
           onClick={() => onOpenFolder('trash')}
+          withDivider={false}
         />
       </div>
 

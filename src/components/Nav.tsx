@@ -83,7 +83,7 @@ export function Screen({ title, large = true, left, right, bottom, bottomPad, ch
       </header>
 
       <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain pl-safe pr-safe" onScroll={onScroll}>
-        {large && <h1 className="px-4 pb-2 pt-1 text-[34px] font-extrabold leading-[37px] tracking-[-0.4px]">{title}</h1>}
+        {large && <h1 className="px-4 pb-4 pt-2 text-[34px] font-extrabold leading-tight tracking-[-0.4px] text-ink">{title}</h1>}
         <div className={pad ? 'pb-28' : 'pb-8'}>{children}</div>
       </div>
 
