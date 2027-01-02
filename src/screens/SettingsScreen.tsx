@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/auth'
 import { APP_VERSION } from '../lib/version'
-import { Loader2, LogOut, Mail, Lock, X } from 'lucide-react'
+import { forceAppUpdate } from '../lib/versionCheck'
+import { Loader2, LogOut, Mail, Lock, RefreshCw, X } from 'lucide-react'
 import type { NotesStore } from '../lib/store'
 
 interface SectionProps {
@@ -30,6 +31,7 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
   const [newPassword2, setNewPassword2] = useState('')
 
   const [busy, setBusy] = useState(false)
+  const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
 
@@ -198,6 +200,31 @@ export function SettingsScreen({ store, onClose }: { store: NotesStore; onClose:
               <span>Версия</span>
               <span className="font-semibold">{APP_VERSION}</span>
             </div>
+            <button
+              type="button"
+              onClick={async () => {
+                setUpdating(true)
+                try {
+                  await forceAppUpdate()
+                } catch {
+                  setUpdating(false)
+                }
+              }}
+              disabled={updating}
+              className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-orange/20 bg-[#FFF1DD] px-4 py-2 text-[15px] font-semibold text-[#F09A38] transition-colors active:bg-[#FFE8B3] disabled:opacity-60 disabled:pointer-events-none"
+            >
+              {updating ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Очистка кэша…
+                </>
+              ) : (
+                <>
+                  <RefreshCw size={18} />
+                  Обновить приложение
+                </>
+              )}
+            </button>
             <p className="mt-2 text-[12px] text-ink2">
               Made by Evgen. Powered by Yandex Cloud & GitHub, 2026
             </p>

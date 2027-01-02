@@ -1,5 +1,6 @@
 import { FC, useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { forceAppUpdate } from '../lib/versionCheck'
 
 export const UpdateVersionModal: FC<{
   version: string | null
@@ -12,19 +13,11 @@ export const UpdateVersionModal: FC<{
     // Даём индикатору загрузки успеть отрисоваться перед перезагрузкой
     await new Promise((resolve) => setTimeout(resolve, 50))
     try {
-      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-        const registration = await navigator.serviceWorker.getRegistration()
-        await registration?.update()
-        await registration?.unregister()
-      }
-      if (typeof caches !== 'undefined') {
-        const names = await caches.keys()
-        await Promise.all(names.map((name) => caches.delete(name)))
-      }
+      await forceAppUpdate()
     } catch {
-      // Ошибки очистки кэша не критичны — перезагружаемся всё равно
+      // forceAppUpdate перезагружает страницу сама; если не удалось — перезагружаемся вручную
+      window.location.reload()
     }
-    window.location.reload()
   }
 
   if (!version) return null

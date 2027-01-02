@@ -109,7 +109,7 @@ function Shell() {
     }
   }, [dragCol])
 
-  // Проверка версии приложения при старте и при возврате вкладки во фокус
+  // Проверка версии приложения при старте, при возврате во фокус и раз в 30 секунд
   useEffect(() => {
     const check = async () => {
       const v = await getRemoteVersion()
@@ -123,8 +123,15 @@ function Shell() {
     const onVis = () => {
       if (document.visibilityState === 'visible') void check()
     }
+    const onFocus = () => void check()
     document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
+    window.addEventListener('focus', onFocus)
+    const timer = setInterval(check, 30000)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('focus', onFocus)
+      clearInterval(timer)
+    }
   }, [])
 
   const handleUpdateLater = () => {

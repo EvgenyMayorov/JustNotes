@@ -1,13 +1,65 @@
 
 export async function getRemoteVersion(): Promise<string | null> {
   try {
-    const res = await fetch('./version.json?t=' + Date.now(), { cache: 'no-cache' });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { version?: string };
-    return data.version ?? null;
+    const base = (import.meta.env.BASE_URL || './').replace(/\/$/, '')
+    const res = await fetch(`${base}/version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+      headers: {
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+      },
+    })
+    if (!res.ok) return null
+    const data = (await res.json()) as { version?: string }
+    return data.version ?? null
   } catch {
-    return null;
+    return null
   }
+}
+
+export async function forceAppUpdate(): Promise<void> {
+  // 1) Очищаем флаг отложенного обновления в sessionStorage
+  try {
+    sessionStorage.removeItem('justnotes:update-deferred')
+  } catch {
+    /* ignore */
+  }
+
+  // 2) Удаляем все кэши браузера и PWA
+  if (typeof caches !== 'undefined') {
+    try {
+      const keys = await caches.keys()
+      await Promise.all(keys.map((k) => caches.delete(k)))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 3) Обновляем и снимаем регистрацию всех Service Worker
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(
+        registrations.map(async (reg) => {
+          try {
+            await reg.update()
+          } catch {
+            /* ignore */
+          }
+          try {
+            await reg.unregister()
+          } catch {
+            /* ignore */
+          }
+        }),
+      )
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // 4) Перезагружаем страницу с обходом кэша
+  window.location.href = window.location.pathname + '?v=' + Date.now()
 }
 
 export function parseVersion(v: string): number[] | null {
