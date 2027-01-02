@@ -15,7 +15,7 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever }: Ca
   const isPinned = note.isPinned
 
   return (
-    <div className="bg-white rounded-xl border border-black/5 px-4 py-3 space-y-2">
+    <div className="bg-bg rounded-xl border border-sep px-4 py-3 space-y-2">
       <button
         type="button"
         onClick={() => onSelectNote(note.id)}
@@ -27,11 +27,11 @@ function Card({ note, selectedId, onSelectNote, onRestore, onDeleteForever }: Ca
           {isPinned && <span className="mt-0.5 text-accent" aria-label="Закреплённая">★</span>}
           <span className="min-w-0 flex-1">
             <span
-              className={`block truncate text-[16px] ${isPinned ? 'font-semibold' : 'font-medium'} ${isSelected ? 'text-accent' : 'text-ink'}`}
+              className={`block truncate text-[16px] font-semibold ${isSelected ? 'text-accent' : 'text-ink'}`}
             >
               {(note.title ?? '') || '(без названия)'}
             </span>
-            <span className="mt-0.5 block truncate text-[13px] text-ink2">
+            <span className="mt-0.5 block truncate text-[14px] text-ink2">
               {noteSnippet(note.content, note.title ?? undefined) || 'Нет дополнительного текста'}
             </span>
           </span>

@@ -318,9 +318,9 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
             onClick={pinNote}
             title={note?.isPinned ? 'Открепить' : 'Закрепить'}
             aria-label="Закрепить/Открепить"
-            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card transition-colors active:opacity-40 md:h-10 md:w-10 ${note?.isPinned ? 'text-[#F59E0B]' : 'text-ink'}`}
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-card transition-colors active:opacity-40 md:h-10 md:w-10 ${note?.isPinned ? 'text-accent' : 'text-ink'}`}
           >
-            <Pin size={20} className={note?.isPinned ? 'text-[#F59E0B]' : ''} />
+            <Pin size={20} className={note?.isPinned ? 'text-accent' : ''} />
           </button>
           <button
             type="button"
@@ -340,7 +340,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
         </div>
       </header>
       {note?.isDeleted && (
-        <div className="px-4 py-2 bg-red-50 text-sm text-coral">
+        <div className="px-4 py-2 bg-[#FDECEA] text-sm text-[#FF3B30]">
           <span className="font-medium">Заметка в корзине.</span>
           <button type="button" onClick={restoreNote} className="ml-2 underline">Восстановить</button>
           <button type="button" onClick={removeForever} className="ml-2 underline">Удалить навсегда</button>
@@ -356,7 +356,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
               value={title}
               onChange={onTitleChange}
               placeholder="Заголовок"
-              className="w-full bg-transparent outline-none text-[28px] font-bold leading-[36px] resize-none placeholder:text-ink2/40 pt-0 mb-3"
+              className="w-full bg-transparent outline-none text-[20px] font-semibold leading-[26px] resize-none placeholder:text-ink2/40 pt-0 mb-3"
             />
             {blocks.map((b) => {
               if (b.type === 'todo') {
@@ -377,7 +377,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                         else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onTodoEmptyBackspace(b) }
                       }}
                       data-block-key={b.key}
-                      className={`flex-1 bg-transparent outline-none text-[16px] ${b.checked ? 'line-through text-ink2' : 'text-ink'}`}
+                      className={`flex-1 bg-transparent outline-none text-[17px] ${b.checked ? 'line-through opacity-50 text-ink' : 'text-ink'}`}
                     />
                   </div>
                 )
@@ -398,7 +398,7 @@ export function NoteScreen({ note, store, autoFocus = false, onBack }: Props) {
                       else if (e.key === 'Backspace' && b.text === '') { e.preventDefault(); onParaEmptyBackspace(b) }
                     }}
                     data-block-key={b.key}
-                    className="w-full bg-transparent outline-none text-[16px] text-ink break-words"
+                    className="w-full bg-transparent outline-none text-[17px] text-ink break-words"
                   />
                 </div>
               )

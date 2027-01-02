@@ -33,7 +33,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onToggleSidebar}
-            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1 transition-colors active:bg-fill ${sidebarOpen ? 'bg-fill' : 'text-ink2'}`}
+            className={`relative z-20 flex h-10 min-h-[44px] w-10 min-w-[44px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1 transition-colors active:bg-fill ${sidebarOpen ? 'bg-fill' : 'text-ink2'}`}
             title="Скрыть/показать панель папок"
           >
             <PanelLeft size={18} />
@@ -41,7 +41,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onAllNotes}
-            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
+            className={`relative z-20 flex h-10 min-h-[44px] w-10 min-w-[44px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
             title="Все заметки"
           >
             <Files size={18} className="text-ink" />
@@ -49,7 +49,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onNewFolder}
-            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
+            className={`relative z-20 flex h-10 min-h-[44px] w-10 min-w-[44px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-accent transition-colors active:bg-fill`}
             title="Новая папка"
           >
             <FolderPlus size={18} className="text-ink" />
@@ -57,7 +57,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onNewNote}
-            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-full bg-[#F59E0B] transition-transform active:scale-90`}
+            className="relative z-20 flex h-9 min-h-[44px] w-9 min-w-[44px] shrink-0 touch-manipulation items-center justify-center rounded-full new-note-fab transition-transform active:scale-90"
             title="Новая заметка"
           >
             <SquarePen size={18} className="text-on-accent" />
@@ -65,7 +65,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onSync}
-            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 transition-colors active:bg-fill ${syncing ? 'animate-spin' : ''}`}
+            className={`relative z-20 flex h-10 min-h-[44px] w-10 min-w-[44px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 transition-colors active:bg-fill ${syncing ? 'animate-spin' : ''}`}
             title="Синхронизация"
           >
             <RefreshCw size={18} className="text-ink" />
@@ -73,7 +73,7 @@ export const Toolbar: FC<ToolbarProps> = ({
           <button
             type="button"
             onClick={onSettings}
-            className={`relative z-20 flex h-9 min-h-[40px] w-9 min-w-[40px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-ink2 transition-colors active:bg-fill`}
+            className={`relative z-20 flex h-10 min-h-[44px] w-10 min-w-[44px] shrink-0 touch-manipulation items-center justify-center rounded-lg px-1.5 text-ink2 transition-colors active:bg-fill`}
             title="Настройки"
           >
             <Settings size={18} className="text-ink2" />
@@ -87,7 +87,7 @@ export const Toolbar: FC<ToolbarProps> = ({
               placeholder="Поиск заметок…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-9 w-full rounded-lg bg-fill/60 pl-8 pr-8 text-[14px] text-ink outline-none placeholder:text-ink2/60 focus:bg-fill"
+              className="h-10 w-full rounded-[10px] bg-card pl-9 pr-9 text-[17px] text-ink outline-none placeholder:text-ink2 focus:border-accent focus:outline-none focus:ring-0 search-field"
             />
             {search && (
               <button

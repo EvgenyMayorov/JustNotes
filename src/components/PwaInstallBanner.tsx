@@ -47,7 +47,7 @@ export function PwaInstallBanner({ visible, onClose }: { visible: boolean; onClo
               void deferredPrompt.prompt()
               sessionStorage.setItem('justnotes:install-hint', 'dismissed-after-install-attempt')
             }}
-            className="flex h-9 w-[120px] items-center justify-center rounded-lg px-3 bg-[#F59E0B] text-xs font-semibold text-white shadow-sm active:bg-[#d97706]"
+            className="flex h-9 w-[120px] items-center justify-center rounded-lg px-3 bg-accent text-xs font-semibold text-white shadow-sm active:bg-accent-pressed"
           >
             Установить
           </button>

@@ -3,29 +3,45 @@
 @tailwind utilities;
 
 :root {
-  --bg: 247 245 238; /* #F7F5EE */
-  --card: 255 255 255; /* #FFFFFF */
-  --sep: 234 230 218; /* #EAE6DA */
-  --ink: 28 28 30; /* #1C1C1E */
-  --ink2: 142 142 147;
-  --fill: 236 232 220;
-  --accent: 245 158 11; /* #F59E0B */
-  --coral: 249 115 22; /* #F97316 */
+  /* Canvas — Notes Cream (#FFFBED) */
+  --bg: 255 251 237;
+  /* Surfaces */
+  --card: 250 246 227; /* Cream Surface 1 (#FAF6E3) */
+  --fill: 242 237 214; /* Cream Surface 2 (#F2EDD6) */
+  /* Dividers */
+  --sep: 237 234 216; /* Divider Light (#EDEAD8) */
+  /* Text */
+  --ink: 28 28 30; /* Ink (#1C1C1E) */
+  --ink2: 142 142 147; /* Slate (#8E8E93) */
+  --mute: 199 199 204; /* Mute (#C7C7CC) */
+  /* Brand */
+  --accent: 240 154 56; /* Notes Orange (#F09A38) */
+  --accent-pressed: 216 126 31; /* Notes Orange Pressed (#D87E1F) */
+  --accent-tint: 255 241 221; /* Notes Orange Tint (#FFF1DD) */
+  --folder-yellow: 245 215 115; /* Folder Yellow (#F5D773) */
+  --highlight: 255 235 120; /* Highlight Yellow (#FFEB78) */
+  --coral: 255 59 48; /* Error Red (#FF3B30) */
   --on-accent: 255 255 255;
   color-scheme: light;
 }
 
+/* Тёмная тема не поддерживается — фиксированная светлая тема */
 .dark {
-  --bg: 0 0 0; /* #000000 */
-  --card: 28 28 30; /* #1C1C1E */
-  --sep: 56 56 58;
-  --ink: 245 245 247;
-  --ink2: 152 152 159;
-  --fill: 44 44 46;
-  --accent: 251 191 36; /* #FBBF24 */
-  --coral: 251 113 133; /* #FB7185 */
-  --on-accent: 28 28 30;
-  color-scheme: dark;
+  --bg: 255 251 237;
+  --card: 250 246 227;
+  --fill: 242 237 214;
+  --sep: 237 234 216;
+  --ink: 28 28 30;
+  --ink2: 142 142 147;
+  --mute: 199 199 204;
+  --accent: 240 154 56;
+  --accent-pressed: 216 126 31;
+  --accent-tint: 255 241 221;
+  --folder-yellow: 245 215 115;
+  --highlight: 255 235 120;
+  --coral: 255 59 48; /* Error Red (#FF3B30) */
+  --on-accent: 255 255 255;
+  color-scheme: light;
 }
 
 html,
@@ -38,7 +54,7 @@ body {
   margin: 0;
   background: rgb(var(--bg));
   color: rgb(var(--ink));
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
@@ -55,13 +71,21 @@ input {
   font: inherit;
 }
 
+/* Выделение текста — Highlight Yellow */
 ::selection {
-  background: rgb(var(--accent) / 0.3);
+  background: rgb(var(--highlight));
 }
 
+/* Курсор ввода — Notes Orange */
 input,
 textarea {
   caret-color: rgb(var(--accent));
+}
+
+/* Минимальная область нажатия 44×44px для мобильных */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 /* Скрытые полосы прокрутки в стиле мобильных приложений */
@@ -159,7 +183,7 @@ textarea {
   }
 }
 
-/* Тетрадный фон редактора заметок: мелкая клетка, фон прокручивается с текстом */
+/* Тетрадный фон редактора заметок: мелкая клетка 6px × 6px, фон прокручивается с текстом */
 .notebook-grid {
   background-color: rgb(var(--bg));
   background-image:
@@ -206,4 +230,29 @@ textarea {
 }
 .col-resize.dragging {
   background-color: rgb(var(--accent) / 0.55);
+}
+
+/* Поле поиска: Cream Surface 1, скругление 10px, фокус с рамкой 2px Notes Orange */
+.search-field {
+  background: rgb(var(--card));
+  border-radius: 10px;
+}
+.search-field input {
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  outline: none;
+}
+.search-field input:focus {
+  outline: 2px solid rgb(var(--accent));
+  outline-offset: 0;
+}
+
+/* Кнопка создания новой заметки: Notes Orange с оранжевой тенью */
+.new-note-fab {
+  background: rgb(var(--accent));
+  box-shadow: rgba(240, 154, 56, 0.30) 0 4px 12px;
+}
+.new-note-fab:active {
+  background: rgb(var(--accent-pressed));
 }

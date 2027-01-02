@@ -23,8 +23,8 @@ export function Checkbox({
       className="flex h-6 w-8 shrink-0 items-center justify-start"
     >
       <span
-        className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border-[1.5px] transition-all duration-200 ${
-          checked ? 'scale-100 border-accent bg-accent text-on-accent' : 'border-ink2/60 bg-transparent text-transparent'
+        className={`flex h-[24px] w-[24px] items-center justify-center rounded-full border-[1.5px] border-ink2 transition-all duration-200 ${
+          checked ? 'border-accent bg-accent text-on-accent' : 'bg-transparent'
         }`}
       >
         <Check
