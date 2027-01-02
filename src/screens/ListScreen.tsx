@@ -145,9 +145,13 @@ function SwipeableCard({
     }
   }
 
+  /* Видимость кнопки корзины: скрыта в покое, появляется пропорционально сдвигу влево. */
+  const trashOpacity = Math.min(1, Math.abs(translateX) / Math.abs(SWIPE_OPEN))
+  const isTrashHidden = translateX === 0 && !isSwipedOpen
+
   return (
     <div
-      className={`relative rounded-xl border border-sep px-4 py-3 overflow-hidden select-none ${isPinned ? 'bg-card' : 'bg-bg'} z-10`}
+      className={`relative rounded-xl border border-sep px-4 py-3 overflow-hidden select-none z-10 ${isPinned ? 'bg-[#FAF6E3]' : 'bg-[#FFFBED]'}`}
       style={{ touchAction: 'pan-y' }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
@@ -157,14 +161,27 @@ function SwipeableCard({
     >
       {/* Кнопка корзины под карточкой (z-0) — открывается при сдвиге влево. */}
       {onTrash && (
-        <div className="absolute top-0 right-0 h-full z-0 flex items-center justify-center" style={{ width: '72px' }}>
+        <div
+          className="absolute top-0 right-0 h-full z-0 flex items-center justify-center transition-opacity duration-200 ease-out"
+          style={{
+            width: '72px',
+            opacity: trashOpacity,
+            pointerEvents: isTrashHidden ? 'none' : 'auto',
+          }}
+        >
           <button
             type="button"
             onClick={handleTrashClick}
             className="flex h-full w-full items-center justify-center rounded-xl bg-[#FF3B30] text-white transition-colors active:bg-red-600"
             aria-label="Удалить заметку"
           >
-            <Trash2 size={20} />
+            <Trash2
+              size={20}
+              style={{
+                transform: `scale(${isTrashHidden ? 0.8 : trashOpacity})`,
+                transition: 'transform 0.2s ease',
+              }}
+            />
           </button>
         </div>
       )}
