@@ -93,6 +93,7 @@ function Shell() {
   const [autoFocusId, setAutoFocusId] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [showUpdateModal, setShowUpdateModal] = useState(false)
+  const [remoteVersion, setRemoteVersion] = useState<string | null>(null)
   const [showInstallBanner, setShowInstallBanner] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [newFolderOpen, setNewFolderOpen] = useState(false)
@@ -142,7 +143,11 @@ function Shell() {
   useEffect(() => {
     const check = async () => {
       const v = await getRemoteVersion()
-      if (v && isNewer(v, APP_VERSION)) setShowUpdateModal(true)
+      const deferred = sessionStorage.getItem('justnotes:update-deferred')
+      // Не показываем окно повторно для той же версии, которую пользователь отложил в этой сессии
+      if (!v || !isNewer(v, APP_VERSION) || deferred === v) return
+      setRemoteVersion(v)
+      setShowUpdateModal(true)
     }
     check()
     const onVis = () => {
@@ -151,6 +156,11 @@ function Shell() {
     document.addEventListener('visibilitychange', onVis)
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [])
+
+  const handleUpdateLater = () => {
+    if (remoteVersion) sessionStorage.setItem('justnotes:update-deferred', remoteVersion)
+    setShowUpdateModal(false)
+  }
 
   // Показываем баннер установки PWA (iOS/Android) через короткую задержку после загрузки
   useEffect(() => {
@@ -314,7 +324,7 @@ function Shell() {
         <PwaInstallBanner visible={showInstallBanner} onClose={() => setShowInstallBanner(false)} />
       )}
       {showUpdateModal && (
-        <UpdateVersionModal onClose={() => setShowUpdateModal(false)} />
+        <UpdateVersionModal version={remoteVersion} onClose={handleUpdateLater} />
       )}
       {newFolderOpen && (
         <TextPromptModal
