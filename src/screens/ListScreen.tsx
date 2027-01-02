@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Pin, Trash2 } from 'lucide-react'
 import type { Folder, Note } from '../lib/types'
 import type { SortMode } from '../lib/sort'
@@ -7,8 +7,9 @@ import { noteSnippet, formatListDate } from '../lib/format'
 /** Хэштег #слово: латиница, кириллица, цифры. */
 const TAG_RE = /#[\p{L}\p{N}]+/gu
 
-const SWIPE_THRESHOLD = 50
-const SWIPE_TRANSLATE = -76
+const SWIPE_THRESHOLD = 32
+const SWIPE_OPEN = -76
+const SWIPE_MAX_DRAG = -84
 
 function SwipeableCard({
   note,
@@ -34,60 +35,100 @@ function SwipeableCard({
   const isSelected = selectedId === note.id
   const [translateX, setTranslateX] = useState(0)
   const [isSwipedOpen, setIsSwipedOpen] = useState(false)
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null)
-  const isHorizontalRef = useRef(false)
+  const [isDragging, setIsDragging] = useState(false)
+
+  /* Рефы — синхронный доступ во время движения пальца/мыши, без задержек useState. */
+  const startXRef = useRef(0)
+  const startYRef = useRef(0)
+  const isSwipingRef = useRef(false)
+  const didSwipeRef = useRef(false)
 
   const closeSwipe = useCallback(() => {
     setTranslateX(0)
     setIsSwipedOpen(false)
   }, [])
 
-  const onTouchStart = (e: React.TouchEvent | React.PointerEvent) => {
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY
-    touchStartRef.current = { x: clientX, y: clientY }
-    isHorizontalRef.current = false
-  }
+  const handleMove = useCallback((clientX: number, clientY: number) => {
+    const dx = clientX - startXRef.current
+    const dy = clientY - startYRef.current
 
-  const onTouchMove = (e: React.TouchEvent | React.PointerEvent) => {
-    if (!touchStartRef.current) return
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY
-    const deltaX = clientX - touchStartRef.current.x
-    const deltaY = clientY - touchStartRef.current.y
-
-    if (!isHorizontalRef.current) {
-      if (Math.abs(deltaX) > 10 && Math.abs(deltaX) > Math.abs(deltaY)) {
-        isHorizontalRef.current = true
-        e.preventDefault()
-      } else if (Math.abs(deltaY) > 10) {
-        touchStartRef.current = null
+    if (!isSwipingRef.current) {
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+        isSwipingRef.current = true
+        didSwipeRef.current = false
+      } else if (Math.abs(dy) > Math.abs(dx)) {
+        /* Вертикальный скролл — не перехватываем жест. */
         return
       }
     }
 
-    if (isHorizontalRef.current && deltaX < 0) {
-      e.preventDefault()
-      const moveX = Math.max(deltaX, SWIPE_TRANSLATE)
+    if (isSwipingRef.current) {
+      const initialOffset = isSwipedOpen ? SWIPE_OPEN : 0
+      let moveX = initialOffset + dx
+      if (initialOffset === 0) {
+        moveX = Math.min(0, Math.max(moveX, SWIPE_MAX_DRAG))
+      } else {
+        moveX = Math.max(SWIPE_MAX_DRAG, Math.min(moveX, 0))
+      }
       setTranslateX(moveX)
-      setIsSwipedOpen(moveX <= -SWIPE_THRESHOLD)
     }
+  }, [isSwipedOpen])
+
+  const handleEnd = useCallback(() => {
+    if (isSwipingRef.current) {
+      if (translateX <= -SWIPE_THRESHOLD) {
+        setTranslateX(SWIPE_OPEN)
+        setIsSwipedOpen(true)
+      } else {
+        setTranslateX(0)
+        setIsSwipedOpen(false)
+      }
+      didSwipeRef.current = true
+    }
+    isSwipingRef.current = false
+    startXRef.current = 0
+    startYRef.current = 0
+    setIsDragging(false)
+  }, [translateX])
+
+  /* Последняя версия обработчиков для подписки на window (мышь на ПК). */
+  const handlersRef = useRef({ handleMove, handleEnd })
+  handlersRef.current = { handleMove, handleEnd }
+
+  useEffect(() => {
+    if (!isDragging) return
+    const onMove = (e: MouseEvent) => handlersRef.current.handleMove(e.clientX, e.clientY)
+    const onUp = () => handlersRef.current.handleEnd()
+    window.addEventListener('mousemove', onMove)
+    window.addEventListener('mouseup', onUp, { once: true })
+    return () => {
+      window.removeEventListener('mousemove', onMove)
+      window.removeEventListener('mouseup', onUp)
+    }
+  }, [isDragging])
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    const touch = e.touches[0]
+    startXRef.current = touch.clientX
+    startYRef.current = touch.clientY
+    isSwipingRef.current = false
+  }
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    const touch = e.touches[0]
+    handleMove(touch.clientX, touch.clientY)
   }
 
   const onTouchEnd = () => {
-    if (!isHorizontalRef.current) {
-      touchStartRef.current = null
-      return
-    }
-    if (translateX <= -SWIPE_THRESHOLD) {
-      setTranslateX(SWIPE_TRANSLATE)
-      setIsSwipedOpen(true)
-    } else {
-      setTranslateX(0)
-      setIsSwipedOpen(false)
-    }
-    touchStartRef.current = null
-    isHorizontalRef.current = false
+    handleEnd()
+  }
+
+  const onMouseDown = (e: React.MouseEvent) => {
+    if (e.button !== 0) return
+    startXRef.current = e.clientX
+    startYRef.current = e.clientY
+    isSwipingRef.current = false
+    setIsDragging(true)
   }
 
   const handleTrashClick = (e: React.MouseEvent) => {
@@ -106,18 +147,17 @@ function SwipeableCard({
 
   return (
     <div
-      className={`relative rounded-xl border border-sep px-4 py-3 space-y-2 ${isPinned ? 'bg-card' : 'bg-bg'} overflow-hidden`}
-      style={{ transform: `translateX(${translateX}px)`, transition: isSwipedOpen || translateX !== 0 ? 'transform 0.2s ease' : 'transform 0.15s ease-out' }}
+      className={`relative rounded-xl border border-sep px-4 py-3 overflow-hidden select-none ${isPinned ? 'bg-card' : 'bg-bg'} z-10`}
+      style={{ touchAction: 'pan-y' }}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
-      onPointerDown={onTouchStart}
-      onPointerMove={onTouchMove}
-      onPointerUp={onTouchEnd}
-      onPointerCancel={onTouchEnd}
+      onTouchCancel={onTouchEnd}
+      onMouseDown={onMouseDown}
     >
-      {isSwipedOpen && onTrash && (
-        <div className="absolute top-0 right-0 h-full flex items-center justify-center" style={{ width: '72px' }}>
+      {/* Кнопка корзины под карточкой (z-0) — открывается при сдвиге влево. */}
+      {onTrash && (
+        <div className="absolute top-0 right-0 h-full z-0 flex items-center justify-center" style={{ width: '72px' }}>
           <button
             type="button"
             onClick={handleTrashClick}
@@ -131,12 +171,17 @@ function SwipeableCard({
       <button
         type="button"
         onClick={() => {
+          if (didSwipeRef.current) {
+            didSwipeRef.current = false
+            return
+          }
           closeSwipe()
           onSelectNote(note.id)
         }}
-        className={`w-full rounded-lg px-3 py-2 text-left transition-colors active:bg-fill transition-transform duration-150 active:scale-[0.99] ${isSelected ? 'bg-fill' : 'bg-transparent'} ${
+        className={`relative z-10 w-full rounded-lg px-3 py-2 text-left transition-colors active:bg-fill transition-transform duration-150 active:scale-[0.99] ${isSelected ? 'bg-fill' : 'bg-transparent'} ${
           note.isDeleted ? 'underline underline-offset-2 active:opacity-40' : ''
         }`}
+        style={{ transform: `translateX(${translateX}px)`, transition: isSwipedOpen || translateX !== 0 ? 'transform 0.2s ease' : 'transform 0.15s ease-out' }}
       >
         <div className="flex items-start gap-2">
           {isPinned && (
